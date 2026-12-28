@@ -61,6 +61,8 @@ class KolektibilitasController extends Controller
         $rekapKategori = collect($kategori)->mapWithKeys(fn ($k) => [$k => [
             'jumlah' => $semua->where('posisi.kolektibilitas', $k)->count(),
             'saldo' => $semua->where('posisi.kolektibilitas', $k)->sum('posisi.saldo_pokok'),
+            // Untuk tingkat pengembalian: tanpa Piutang Bermasalah, sama dengan Laporan Kinerja PKBL
+            'dinilai' => $semua->filter(fn ($b) => $b['posisi']['kolektibilitas'] === $k && ! $b['kontrak']->bermasalah())->sum('posisi.saldo_pokok'),
         ]]);
 
         // Cetak: pilihan (sesuai filter), lokasi, kolektibilitas, sektor, semua mitra binaan

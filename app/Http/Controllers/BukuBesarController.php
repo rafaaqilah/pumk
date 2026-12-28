@@ -27,8 +27,8 @@ class BukuBesarController extends Controller
             'dari' => ['nullable', 'date'],
             'sampai' => ['nullable', 'date', 'after_or_equal:dari'],
         ]);
-        $dari = $data['dari'] ?? now()->startOfMonth()->toDateString();
-        $sampai = $data['sampai'] ?? now()->endOfMonth()->toDateString();
+        $dari = $data['dari'] ?? (isset($data['sampai']) ? \Illuminate\Support\Carbon::parse($data['sampai']) : Fungsi::tanggalData())->startOfMonth()->toDateString();
+        $sampai = $data['sampai'] ?? max($dari, Fungsi::tanggalData()->endOfMonth()->toDateString());
         $akun = $this->akun($data['akun'] ?? config('tjsl.akun.piutang'));
 
         if ($akun && $request->query('unduh') === 'excel') {

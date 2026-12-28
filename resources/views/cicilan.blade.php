@@ -131,8 +131,8 @@
                         <tr>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($c['tanggal']) }}</td>
                             <td class="whitespace-nowrap font-mono text-xs">{{ $c['no_bukti'] ?? '–' }}</td>
-                            <td><a href="{{ route('kartu-piutang', ['kontrak' => $c['no_kontrak']]) }}" class="tautan">{{ $c['no_kontrak'] }}</a></td>
-                            <td>{{ $c['nama'] }}</td>
+                            <td>@if ($c['nama'])<a href="{{ route('kartu-piutang', ['kontrak' => $c['no_kontrak']]) }}" class="tautan">{{ $c['no_kontrak'] }}</a>@else{{ $c['no_kontrak'] ?: '–' }}@endif</td>
+                            <td>{{ $c['nama'] ?? 'Tidak ada di data mitra' }}</td>
                             <td class="text-xs">{{ $c['wilayah'] }}</td>
                             <td class="angka">{{ Fungsi::angka($c['pokok']) }}</td>
                             <td class="angka">{{ Fungsi::angka($c['jasa']) }}</td>

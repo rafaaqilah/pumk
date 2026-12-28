@@ -134,7 +134,7 @@
                 @forelse ($menunggak as $b)
                     @php
                         [$k, $p] = [$b['kontrak'], $b['posisi']];
-                        $log = $terakhir[$k->no_kontrak] ?? collect();
+                        $log = $terakhir[$k->id] ?? collect();
                         $terakhirKontak = $log->whereIn('cara', ['WhatsApp', 'Telepon', 'Kunjungan'])->first();
                         $suratTerakhir = $log->where('cara', 'Surat')->first();
                     @endphp
@@ -253,6 +253,24 @@
             </table>
             <div class="px-6 py-4">{{ $riwayat->links() }}</div>
         </x-kartu>
+        @if ($riwayatPkbl->isNotEmpty())
+            <x-kartu rapat class="mt-6" judul="Penagihan yang tercatat di PKBL" keterangan="PKBL hanya menyimpan tanggal monitoring dan penagihan terakhir. Cara, hasil, dan petugasnya tidak tercatat.">
+                <table class="tabel">
+                    <thead><tr><th>Tanggal penagihan</th><th>Tanggal monitoring</th><th>NK</th><th>Mitra</th><th>Wilayah</th></tr></thead>
+                    <tbody>
+                        @foreach ($riwayatPkbl as $r)
+                            <tr>
+                                <td class="whitespace-nowrap">{{ Fungsi::tanggal($r->tglpenagihan) }}</td>
+                                <td class="whitespace-nowrap">{{ Fungsi::tanggal($r->tglmonitor) }}</td>
+                                <td><a class="tautan" href="{{ route('mitra.lihat', $r) }}">{{ $r->no_kontrak }}</a></td>
+                                <td>{{ $r->nama_peminjam }}</td>
+                                <td>{{ $r->kabupaten }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </x-kartu>
+        @endif
     @endif
 </x-layouts.app>
 @endisset

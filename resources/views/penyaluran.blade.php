@@ -89,5 +89,51 @@
             </table>
         </div>
     </x-kartu>
+
+    {{-- Dana yang disalurkan menurut jurnal PKBL (per bulan dan sektor, bukan per mitra) --}}
+    @if ($jurnalPkbl->isNotEmpty())
+        <x-kartu rapat class="mt-6" :judul="'Dana yang disalurkan menurut jurnal PKBL '.$tahun"
+                 keterangan="Dicatat PKBL per sektor, tidak per mitra. Yang ke mitra adalah penyaluran yang sama dengan tabel di atas, jadi jangan dijumlahkan. Yang lewat kerja sama BRI tidak punya data mitra di PKBL.">
+            <div class="overflow-x-auto">
+                <table class="tabel">
+                    <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Sektor</th><th>Dari rekening</th><th class="angka">Jumlah</th></tr></thead>
+                    <tbody>
+                        @foreach ($jurnalPkbl as $j)
+                            <tr>
+                                <td class="whitespace-nowrap">{{ Fungsi::tanggal($j['tanggal']) }}</td>
+                                <td>{{ $j['keterangan'] }}<p class="rp-sub">{{ $j['bukti'] }}</p></td>
+                                <td>{{ $j['sektor'] }}</td>
+                                <td class="whitespace-nowrap">{{ $j['rekening'] ?: '–' }}</td>
+                                <td class="angka font-semibold">{{ Fungsi::angka($j['jumlah']) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot class="bg-slate-50 font-semibold">
+                        <tr><td colspan="4" class="px-3 py-2.5">Langsung ke mitra</td><td class="angka px-3">{{ Fungsi::angka($jurnalPkbl->where('bri', false)->sum('jumlah')) }}</td></tr>
+                        @if ($jurnalPkbl->contains('bri', true))
+                            <tr><td colspan="4" class="px-3 py-2.5">Lewat kerja sama BRI</td><td class="angka px-3">{{ Fungsi::angka($jurnalPkbl->where('bri', true)->sum('jumlah')) }}</td></tr>
+                            <tr><td colspan="4" class="px-3 py-2.5">Jumlah menurut jurnal PKBL</td><td class="angka px-3">{{ Fungsi::angka($jurnalPkbl->sum('jumlah')) }}</td></tr>
+                        @endif
+                    </tfoot>
+                </table>
+            </div>
+        </x-kartu>
+    @endif
+
+    {{-- Rekap bulanan PKBL: tabel danayangdisalurkan22 s.d. 24 --}}
+    @if ($rekapPkbl)
+        <x-kartu rapat class="mt-6" :judul="'Rekap dana yang disalurkan PKBL '.$tahun" :keterangan="'Dari tabel danayangdisalurkan'.substr((string) $tahun, -2).'. Angka tiap bulan adalah jumlah sejak Januari sampai bulan itu.'">
+            <div class="overflow-x-auto">
+                <table class="tabel">
+                    <thead><tr><th>Sampai bulan</th><th class="angka">Bertambah bulan itu</th><th class="angka">Jumlah sejak Januari</th></tr></thead>
+                    <tbody>
+                        @foreach ($rekapPkbl as $bulan => $nilai)
+                            <tr><td>{{ Fungsi::tanggal(sprintf('%d-%02d-01', $tahun, $bulan), 'F Y') }}</td><td class="angka">{{ Fungsi::angka($nilai - ($rekapPkbl[$bulan - 1] ?? 0)) }}</td><td class="angka font-semibold">{{ Fungsi::angka($nilai) }}</td></tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </x-kartu>
+    @endif
     @endif
 </x-layouts.app>

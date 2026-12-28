@@ -83,7 +83,7 @@ class PortalMitraController extends Controller
         $lama = $request->user()->kontrak?->lama_pinjam ?? 120;
         $data = $request->validate([
             'angsuran_ke' => ['required', 'integer', 'min:1', 'max:'.$lama],
-            'tanggal_bayar' => ['required', 'date', 'before_or_equal:today'],
+            'tanggal_bayar' => ['required', 'date', 'before_or_equal:today', \App\Models\Mitra::setelahPkbl()],
             'jumlah' => ['required', 'string', 'max:30'],
             'nama_pengirim' => ['nullable', 'string', 'max:100'],
             'catatan' => ['nullable', 'string', 'max:255'],

@@ -174,7 +174,7 @@ class Fungsi
         WHEN jurnal.keterangan LIKE '%feb 2022%' THEN '2022-02-28' ELSE DATE(jurnal.tglUpdate) END)";
 
     /** Baris jurnal yang dihitung (baris lama yang tercatat ulang tidak ikut), dengan rentang tanggal. */
-    private static function buku(?string $dari = null, ?string $sampai = null): \Illuminate\Database\Query\Builder
+    public static function buku(?string $dari = null, ?string $sampai = null): \Illuminate\Database\Query\Builder
     {
         return DB::table('jurnal')->where('jurnal.dikecualikan', 0)
             ->when($dari, fn ($q, $v) => $q->whereRaw(self::TGL.' >= ?', [$v]))
@@ -468,6 +468,7 @@ class Fungsi
 
     /**
      * Daftar cicilan yang diterima pada rentang tanggal: kartu cicilan PKBL s.d. April 2022, jurnal angsuran setelahnya.
+     * Koreksi (angka minus) dan cicilan yang kontraknya tidak ada di tabel mitra ikut tampil, supaya jumlahnya sama dengan PKBL.
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -481,16 +482,16 @@ class Fungsi
         $dicari = $cari ? Mitra::query()->cari($cari)->get(['id', 'nokontrak'])->map(fn ($m) => $m->no_kontrak)->all() : null;
 
         if ($dari <= self::BATAS_KARTU) {
-            $kartu = Angsuran::query()->whereBetween('tgl', [$dari, min($sampai, self::BATAS_KARTU)])->where('pokok', '>=', 0)->where('jasa', '>=', 0)
-                ->where('jumlah', '>', 0)->when($dicari !== null, fn ($q) => $q->whereIn('id_peminjam', array_map(fn ($n) => (int) $n, $dicari)))
+            $kartu = Angsuran::query()->whereBetween('tgl', [$dari, min($sampai, self::BATAS_KARTU)])
+                ->where(fn ($q) => $q->where('pokok', '!=', 0)->orWhere('jasa', '!=', 0))->when($dicari !== null, fn ($q) => $q->whereIn('id_peminjam', array_map(fn ($n) => (int) $n, $dicari)))
                 ->orderBy('tgl')->orderBy('id')->get();
             $nomor = fn (Angsuran $a) => Angsuran::nomorKontrak($a->id_peminjam, in_array($a->id_peminjam, [1, 2, 3]) && $a->tgl->year >= 2003);
             $mitra = $kartu->map($nomor)->unique()->chunk(1000)->flatMap(fn ($c) => Mitra::query()->bernomor($c)->get())->keyBy('no_kontrak');
             $jurnal = Jurnal::query()->whereIn('nobukti', $kartu->pluck('nobukti')->filter(fn ($n) => str_starts_with($n, 'BKM-'))->unique())->get()->keyBy('nobukti');
             foreach ($kartu as $a) {
                 $no = $nomor($a);
-                if ($mitra->has($no) && ($dicari === null || in_array($no, $dicari, true))) {
-                    $hasil->push($isi($a->tgl, trim($a->nobukti, ' -') ?: null, $no, $mitra[$no], ['pokok' => $a->pokok * 100, 'jasa' => $a->jasa * 100, 'lebih' => 0], trim($a->updated) ?: null, $jurnal[$a->nobukti] ?? null));
+                if ($dicari === null || in_array($no, $dicari, true)) {
+                    $hasil->push($isi($a->tgl, trim($a->nobukti, ' -') ?: null, $no, $mitra[$no] ?? null, ['pokok' => $a->pokok * 100, 'jasa' => $a->jasa * 100, 'lebih' => 0], trim($a->updated) ?: null, $jurnal[$a->nobukti] ?? null));
                 }
             }
         }
@@ -502,6 +503,14 @@ class Fungsi
         }
 
         return $hasil;
+    }
+
+    /** Tanggal terakhir yang ada jurnalnya: periode awal menu saat dibuka, supaya tidak tampil kosong. */
+    public static function tanggalData(): Carbon
+    {
+        $akhir = DB::table('jurnal')->where('dikecualikan', 0)->where('tanggal', '<=', now()->toDateString())->max('tanggal');
+
+        return Carbon::parse($akhir ?? now()->toDateString());
     }
 
     /** Kategori kolektibilitas menurut hari keterlambatan (lihat config/tjsl.php). */
@@ -1388,15 +1397,20 @@ class Fungsi
             ],
             'keluar' => [
                 'Penyaluran Pinjaman Kemitraan', 'Dana Pembinaan Kemitraan', 'Dana Bina Lingkungan', 'Beban Pembinaan',
-                'Beban Upah Tenaga Harian', 'Beban Administrasi dan Umum', 'Pembayaran Beban Pemeliharaan',
+                'Beban Upah Tenaga Harian', 'Beban Administrasi dan Umum', 'Pembayaran Beban Pemeliharaan', 'Penyaluran Kerjasama BRI',
                 'Pembayaran Kelebihan Angsuran', 'Pengeluaran lain-lain',
             ],
             'investasi' => ['Pembelian Aktiva Tetap'],
             'pendanaan' => ['Penerimaan (pengembalian) dana program'],
         ];
 
-        $tujuan = function (string $kode, int $arus) use ($akun): array {
+        // Pemetaan mengikuti Laporan Arus Kas PKBL; $asli = kode akun PKBL sebelum digabung ke induknya
+        $tujuan = function (string $kode, string $asli, int $arus) use ($akun): array {
             return match (true) {
+                $asli === '101120000' => ['terima', 'Pendapatan lain-lain'], // Jurnal Silang: pemindahan kas ke bank, jumlahnya saling menutup
+                in_array($asli, ['403010300', '403030100'], true) => ['terima', 'Pendapatan lain-lain'], // mitra WO
+                $asli === '412020500' => ['keluar', 'Pembayaran Kelebihan Angsuran'],
+                str_starts_with($asli, '1010602') => $arus >= 0 ? ['terima', 'Pengembalian Pinjaman Mitra Binaan'] : ['keluar', 'Pembayaran Kelebihan Angsuran'],
                 in_array($kode, [$akun['piutang'], $akun['piutang_bermasalah']], true) => $arus >= 0 ? ['terima', 'Pengembalian Pinjaman Mitra Binaan'] : ['keluar', 'Penyaluran Pinjaman Kemitraan'],
                 $kode === $akun['lebih_bayar'] => $arus >= 0 ? ['terima', 'Pengembalian Pinjaman Mitra Binaan'] : ['keluar', 'Pembayaran Kelebihan Angsuran'],
                 $kode === $akun['belum_teridentifikasi'] => ['terima', 'Angsuran Belum Teridentifikasi'],
@@ -1408,7 +1422,7 @@ class Fungsi
                 str_starts_with($kode, '405') => ['keluar', 'Beban Pembinaan'],
                 str_starts_with($kode, '406') => ['keluar', 'Beban Upah Tenaga Harian'],
                 str_starts_with($kode, '407') => ['keluar', 'Beban Administrasi dan Umum'],
-                $kode === '103080000' => ['keluar', 'Penyaluran Pinjaman Kemitraan'],
+                $kode === '103080000' => ['keluar', 'Penyaluran Kerjasama BRI'],
                 $kode === $akun['beban_pemeliharaan'] => ['keluar', 'Pembayaran Beban Pemeliharaan'],
                 $kode === $akun['inventaris'] => ['investasi', 'Pembelian Aktiva Tetap'],
                 preg_match('/^(400|401|402|415|5)/', $kode) === 1 => ['pendanaan', 'Penerimaan (pengembalian) dana program'],
@@ -1426,12 +1440,16 @@ class Fungsi
             }
 
             $berkas = self::buku($awalKolom, $akhirKolom)->whereIn('id_akun', $kodeKas)->where(fn ($q) => $q->where('pemasukan', '!=', 0)->orWhere('pengeluaran', '!=', 0))->distinct()->pluck('id_transaksi');
+            // Satu biaya administrasi 25 Feb 2022 tersimpan di PKBL sebagai dua nomor transaksi (beban 29539, bank 29540)
+            if ($berkas->contains(29540)) {
+                $berkas->push(29539);
+            }
             $baris = $berkas->chunk(5000)->flatMap(fn ($c) => DB::table('jurnal')->where('dikecualikan', 0)->whereIntegerInRaw('id_transaksi', $c)
                 ->whereNotIn('id_akun', $kodeKas)->select('id_akun', 'pemasukan', 'pengeluaran')->get());
 
             foreach ($baris as $b) {
                 $arus = self::sen($b->pengeluaran) - self::sen($b->pemasukan);
-                [$bagian, $label] = $tujuan(Akun::induk($b->id_akun), $arus);
+                [$bagian, $label] = $tujuan(Akun::induk($b->id_akun), trim($b->id_akun), $arus);
                 $nilai[$bagian][$label] += $arus;
             }
 
@@ -1478,13 +1496,16 @@ class Fungsi
     public static function laporanKinerja(string $sampai): array
     {
         $akun = config('tjsl.akun');
-        $posisi = self::daftarPosisi($sampai)->filter(fn ($b) => $b['posisi']['disalurkan'] && ! $b['posisi']['lunas']);
+        // Seperti PKBL: hanya Piutang Pinjaman Mitra Binaan, Piutang Bermasalah tidak ikut dinilai.
+        // Sampai Juni 2024 saldo per kategori diambil dari tabel umur piutang PKBL bila bulannya ada.
+        $pkbl = DataPkbl::umurPiutang($sampai);
+        $posisi = $pkbl ? collect() : self::daftarPosisi($sampai)->filter(fn ($b) => $b['posisi']['disalurkan'] && ! $b['posisi']['lunas'] && ! $b['kontrak']->bermasalah());
 
         $kolektibilitas = [];
         $total = 0;
         $timbang = 0;
         foreach (config('tjsl.kolektibilitas') as $nama => $aturan) {
-            $saldo = $posisi->where('posisi.kolektibilitas', $nama)->sum('posisi.saldo_pokok');
+            $saldo = $pkbl[$nama] ?? $posisi->where('posisi.kolektibilitas', $nama)->sum('posisi.saldo_pokok');
             $nilaiTimbang = intdiv($saldo * $aturan['bobot'], 100);
             $kolektibilitas[] = ['nama' => $nama, 'saldo' => $saldo, 'bobot' => $aturan['bobot'], 'timbang' => $nilaiTimbang];
             $total += $saldo;
@@ -1499,7 +1520,7 @@ class Fungsi
 
         $kodeKas = Akun::query()->where('kas', true)->pluck('korek')->all();
         $saldoAwal = array_sum(array_intersect_key(self::saldoSemuaAkun(Carbon::parse($awalTahun)->subDay()->toDateString()), array_flip($kodeKas)));
-        $akunPiutang = Akun::anggota($akun['piutang']);
+        $akunPiutang = [...Akun::anggota($akun['piutang']), ...Akun::anggota($akun['piutang_bermasalah'])];
         $jumlahJurnal = fn (string $jenis, string $rumus) => self::sen((string) (self::buku($awalTahun, $sampai)->where('jenis', $jenis)->whereIn('id_akun', $akunPiutang)->selectRaw("SUM({$rumus}) as n")->value('n') ?? '0'));
         $pengembalianPokok = $jumlahJurnal('Angsuran', 'pengeluaran - pemasukan');
         $penyaluran = $jumlahJurnal('Penyaluran', 'pemasukan - pengeluaran');
@@ -1508,11 +1529,11 @@ class Fungsi
             ['Saldo Awal', $saldoAwal],
             ['Jasa Administrasi Pinjaman', $kredit($akun['pendapatan_jasa'])],
             ['Jasa Giro', $kredit($akun['jasa_giro'])],
-            ['Pendapatan Lain (dikurangi beban administrasi)', $kredit($akun['pendapatan_lain']) - $debet($akun['beban_administrasi'])],
+            ['Pendapatan Lain', $kredit($akun['pendapatan_lain']) - $debet($akun['beban_administrasi'])],
             ['Pengembalian Pinjaman Pokok', $pengembalianPokok],
         ];
         $disalurkan = [
-            ['Penyaluran Pinjaman', $penyaluran],
+            ['Penyaluran Pinjaman', $penyaluran + $debet('103080000')], // termasuk kerja sama BRI, seperti PKBL
             ['Dana Pembinaan Kemitraan', $debet($akun['dana_pembinaan'])],
         ];
         $jumlahTersedia = array_sum(array_column($tersedia, 1));

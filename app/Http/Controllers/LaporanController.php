@@ -6,7 +6,9 @@ use App\Models\Jurnal;
 use App\Models\Penagihan;
 use App\Models\Proposal;
 use App\Models\Survei;
+use App\Support\DataPkbl;
 use App\Support\Fungsi;
+use App\Support\LaporanSistem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -34,38 +36,44 @@ class LaporanController extends Controller
         return redirect()->route('laporan.posisi', $request->query());
     }
 
-    public function posisi(Request $request): View|\Symfony\Component\HttpFoundation\StreamedResponse
+    public function posisi(Request $request): View|\Illuminate\Http\RedirectResponse|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         return $this->tampilkan($request, 'posisi');
     }
 
-    public function aktivitas(Request $request): View|\Symfony\Component\HttpFoundation\StreamedResponse
+    public function aktivitas(Request $request): View|\Illuminate\Http\RedirectResponse|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         return $this->tampilkan($request, 'aktivitas');
     }
 
-    public function arusKas(Request $request): View|\Symfony\Component\HttpFoundation\StreamedResponse
+    public function arusKas(Request $request): View|\Illuminate\Http\RedirectResponse|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         return $this->tampilkan($request, 'arus-kas');
     }
 
-    public function kinerja(Request $request): View|\Symfony\Component\HttpFoundation\StreamedResponse
+    public function kinerja(Request $request): View|\Illuminate\Http\RedirectResponse|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         return $this->tampilkan($request, 'kinerja');
     }
 
-    public function calk(Request $request): View|\Symfony\Component\HttpFoundation\StreamedResponse
+    public function calk(Request $request): View|\Illuminate\Http\RedirectResponse|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         return $this->tampilkan($request, 'calk');
     }
 
-    public function kolektibilitas(Request $request): View|\Symfony\Component\HttpFoundation\StreamedResponse
+    public function kolektibilitas(Request $request): View|\Illuminate\Http\RedirectResponse|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         return $this->tampilkan($request, 'kolektibilitas');
     }
 
-    private function tampilkan(Request $request, string $jenis): View|\Symfony\Component\HttpFoundation\StreamedResponse
+    private function tampilkan(Request $request, string $jenis): View|\Illuminate\Http\RedirectResponse|\Symfony\Component\HttpFoundation\StreamedResponse
     {
+        // Satu pilihan periode untuk laporan PKBL dan hitungan sistem
+        if ($bulan = $request->validate(['bulan_laporan' => ['nullable', 'date_format:Y-m']])['bulan_laporan'] ?? null) {
+            [$tahun, $nomor] = array_map('intval', explode('-', $bulan));
+
+            return redirect()->route(ArsipLaporanController::RUTE[$jenis] ?? 'laporan.kolektibilitas', ['periode' => 'bulan', 'tahun' => $tahun, 'nomor' => $nomor]);
+        }
         if ($request->query('sumber') === 'pkbl') {
             return app(ArsipLaporanController::class)->tampil($request, $jenis === 'kolektibilitas' ? 'aging' : $jenis);
         }
@@ -79,30 +87,45 @@ class LaporanController extends Controller
         ]);
 
         $periode = $data['periode'] ?? 'bulan';
-        $tahun = (int) ($data['tahun'] ?? now()->year);
-        $nomor = (int) ($data['nomor'] ?? ($periode === 'triwulan' ? now()->quarter : now()->month));
+        if ($jenis !== 'kolektibilitas' && $periode === 'bulan') {
+            $dipilih = isset($data['tahun']) || isset($data['nomor'])
+                ? [(int) ($data['tahun'] ?? Fungsi::tanggalData()->year), (int) ($data['nomor'] ?? Fungsi::tanggalData()->month)] : null;
+            if ($pkbl = ArsipLaporanController::periodePkbl($request, $jenis, $dipilih)) {
+                $request->query->remove('periode');
+
+                return app(ArsipLaporanController::class)->tampil($request->merge(['tahun' => $pkbl[0], 'bulan' => $pkbl[1]]), $jenis);
+            }
+        }
+        $tahun = (int) ($data['tahun'] ?? Fungsi::tanggalData()->year);
+        $nomor = (int) ($data['nomor'] ?? ($periode === 'triwulan' ? Fungsi::tanggalData()->quarter : Fungsi::tanggalData()->month));
         $nomor = $periode === 'triwulan' ? min(4, $nomor) : $nomor;
         [$dari, $sampai, $judulPeriode] = Fungsi::periodeLaporan($periode, $tahun, $nomor);
 
         $isi = ['jenis' => $jenis, 'judul' => self::JENIS[$jenis], 'periode' => $periode, 'tahun' => $tahun, 'nomor' => $nomor,
             'dari' => $dari, 'sampai' => $sampai, 'judulPeriode' => $judulPeriode, 'filter' => $data];
 
+        // Judul kolom sama dengan laporan PKBL
+        $kini = Fungsi::tanggal($sampai, 'd M Y');
+        $lalu = '31 Des '.(Carbon::parse($sampai)->year - 1);
+        $tigaKolom = ['Uraian', ($periode === 'triwulan' ? 'Triwulan ' : 'Bln ').Fungsi::tanggal($sampai, 'M Y'), 'SD '.Fungsi::tanggal($sampai, 'M Y'), $lalu];
+        $isi['catatan'] = in_array($jenis, ['posisi', 'calk'], true) ? DataPkbl::catatanPenyisihan($sampai) : null;
+
         $perlu = fn (string ...$bagian) => in_array($jenis, $bagian, true);
 
         if ($perlu('posisi')) {
-            $isi['posisi'] = Fungsi::laporanPosisi($sampai);
+            $isi['tabel'] = ['baris' => LaporanSistem::posisi($sampai), 'kolom' => ['Uraian', $kini, $lalu]];
         }
         if ($perlu('aktivitas')) {
-            $isi['aktivitas'] = Fungsi::laporanAktivitas($dari, $sampai);
+            $isi['tabel'] = ['baris' => LaporanSistem::aktivitas($dari, $sampai), 'kolom' => $tigaKolom];
         }
         if ($perlu('arus-kas')) {
-            $isi['arusKas'] = Fungsi::laporanArusKas($dari, $sampai);
+            $isi['tabel'] = ['baris' => LaporanSistem::arusKas($dari, $sampai), 'kolom' => $tigaKolom];
         }
         if ($perlu('kinerja')) {
             $isi['kinerja'] = Fungsi::laporanKinerja($sampai);
         }
         if ($perlu('calk')) {
-            $isi['calk'] = Fungsi::laporanCalk($sampai);
+            $isi['tabel'] = ['baris' => LaporanSistem::calk($sampai), 'kolom' => ['Uraian', $kini, $lalu]];
         }
         if ($perlu('kolektibilitas')) {
             $isi['kolektibilitas'] = $this->tabelKolektibilitas($sampai, $data);
@@ -123,92 +146,11 @@ class LaporanController extends Controller
         $kepala = fn (string $judul) => ['TANGGUNG JAWAB SOSIAL LINGKUNGAN (TJSL)', strtoupper($per), strtoupper($judul)];
         $lembar = [];
 
-        if (isset($isi['posisi'])) {
-            $d = $isi['posisi'];
-            $baris = [['sel' => ['ASET'], 'gaya' => 'kelompok']];
-            foreach ([['Aset Lancar', 'aset_lancar'], ['Aset Tetap Bersih', 'aset_tetap'], ['Aset Lain-lain', 'aset_lain']] as [$judul, $kunci]) {
-                $baris[] = ['sel' => [$judul], 'gaya' => 'jumlah'];
-                foreach ($d[$kunci]['baris'] as $i => $b) {
-                    $baris[] = [($i + 1).'  '.$b['nama'], $rp($b['nilai'][0]), $rp($b['nilai'][1])];
-                }
-                $baris[] = ['sel' => ['Jumlah '.$judul, $rp($d[$kunci]['jumlah'][0]), $rp($d[$kunci]['jumlah'][1])], 'gaya' => 'jumlah'];
-            }
-            $baris[] = ['sel' => ['JUMLAH ASET', $rp($d['jumlah_aset'][0]), $rp($d['jumlah_aset'][1])], 'gaya' => 'total'];
-            $baris[] = ['sel' => ['LIABILITAS DAN ASET NETO'], 'gaya' => 'kelompok'];
-            foreach ([['Liabilitas Jangka Pendek', 'liabilitas_pendek'], ['Liabilitas Jangka Panjang', 'liabilitas_panjang']] as [$judul, $kunci]) {
-                $baris[] = ['sel' => [$judul], 'gaya' => 'jumlah'];
-                foreach ($d[$kunci]['baris'] as $i => $b) {
-                    $baris[] = [($i + 1).'  '.$b['nama'], $rp($b['nilai'][0]), $rp($b['nilai'][1])];
-                }
-            }
-            $baris[] = ['sel' => ['JUMLAH LIABILITAS', $rp($d['jumlah_liabilitas'][0]), $rp($d['jumlah_liabilitas'][1])], 'gaya' => 'jumlah'];
-            $baris[] = ['sel' => ['ASET NETO'], 'gaya' => 'jumlah'];
-            foreach ($d['aset_neto']['baris'] as $i => $b) {
-                $baris[] = [($i + 1).'  '.$b['nama'], $rp($b['nilai'][0]), $rp($b['nilai'][1])];
-            }
-            $baris[] = ['sel' => ['JUMLAH ASET NETO', $rp($d['aset_neto']['jumlah'][0]), $rp($d['aset_neto']['jumlah'][1])], 'gaya' => 'jumlah'];
-            $baris[] = ['sel' => ['JUMLAH LIABILITAS DAN ASET NETO', $rp($d['jumlah_pasiva'][0]), $rp($d['jumlah_pasiva'][1])], 'gaya' => 'total'];
-            $lembar[] = ['nama' => 'Posisi Keuangan', 'judul' => $kepala('Laporan Posisi Keuangan'),
-                'kolom' => ['URAIAN', Fungsi::tanggal($d['kolom'][0], 'd M Y'), Fungsi::tanggal($d['kolom'][1], 'd M Y')], 'baris' => $baris, 'lebar' => [55, 20, 20]];
-        }
-
-        $kolom3 = fn (array $kolom) => ['URAIAN', ($isi['periode'] === 'triwulan' ? 'Triwulan ' : 'Bln ').Fungsi::tanggal($kolom[0][1], 'M Y'),
-            'SD '.Fungsi::tanggal($kolom[1][1], 'M Y'), '31 Des '.\Illuminate\Support\Carbon::parse($kolom[2][1])->year];
-        $tiga = fn (array $nilai) => array_map($rp, $nilai);
-
-        if (isset($isi['aktivitas'])) {
-            $d = $isi['aktivitas'];
-            $baris = [
-                ['sel' => array_merge(['ASET NETO AWAL TAHUN'], $tiga($d['aset_neto_awal'])), 'gaya' => 'jumlah'],
-                ['sel' => array_merge(['ASET NETO AKHIR TAHUN'], $tiga($d['aset_neto_akhir'])), 'gaya' => 'jumlah'],
-                ['sel' => array_merge(['KENAIKAN/(PENURUNAN) ASET NETO'], $tiga($d['kenaikan'])), 'gaya' => 'total'],
-                ['sel' => ['PERUBAHAN ASET NETO TIDAK TERIKAT'], 'gaya' => 'kelompok'],
-                ['sel' => ['PENDAPATAN'], 'gaya' => 'jumlah'],
-            ];
-            foreach ($d['pendapatan'] as $i => $b) {
-                $baris[] = array_merge([($i + 1).'  '.$b['nama']], $tiga($b['nilai']));
-            }
-            $baris[] = ['sel' => array_merge(['JUMLAH PENDAPATAN'], $tiga($d['jumlah_pendapatan'])), 'gaya' => 'jumlah'];
-            $baris[] = ['sel' => ['BEBAN'], 'gaya' => 'jumlah'];
-            foreach ($d['beban'] as $i => $b) {
-                $baris[] = array_merge([($i + 1).'  '.$b['nama']], $tiga($b['nilai']));
-            }
-            $baris[] = ['sel' => array_merge(['JUMLAH BEBAN'], $tiga($d['jumlah_beban'])), 'gaya' => 'jumlah'];
-            if (array_filter($d['dana_langsung'])) {
-                $baris[] = array_merge(['Penambahan/(pengurangan) dana program langsung'], $tiga($d['dana_langsung']));
-            }
-            $baris[] = ['sel' => array_merge(['KENAIKAN/(PENURUNAN) ASET NETO TIDAK TERIKAT'], $tiga($d['kenaikan_tidak_terikat'])), 'gaya' => 'total'];
-            $baris[] = ['sel' => ['KENAIKAN/(PENURUNAN) ASET NETO TERIKAT TEMPORER', 0, 0, 0], 'gaya' => 'jumlah'];
-            $baris[] = ['sel' => ['KENAIKAN/(PENURUNAN) ASET NETO TERIKAT PERMANEN', 0, 0, 0], 'gaya' => 'jumlah'];
-            $lembar[] = ['nama' => 'Aktivitas', 'judul' => $kepala('Laporan Aktivitas'), 'kolom' => $kolom3($d['kolom']), 'baris' => $baris, 'lebar' => [55, 18, 18, 18]];
-        }
-
-        if (isset($isi['arusKas'])) {
-            $d = $isi['arusKas'];
-            $h = $d['hasil'];
-            $sel3 = fn (callable $ambil) => [$rp($ambil($h[0])), $rp($ambil($h[1])), $rp($ambil($h[2]))];
-            $baris = [
-                ['sel' => array_merge(['KAS DAN SETARA KAS PADA AWAL PERIODE'], $sel3(fn ($x) => $x['kas_awal'])), 'gaya' => 'jumlah'],
-                ['sel' => array_merge(['KAS DAN SETARA KAS PADA AKHIR PERIODE'], $sel3(fn ($x) => $x['kas_akhir'])), 'gaya' => 'jumlah'],
-                ['sel' => ['I. AKTIVITAS OPERASI'], 'gaya' => 'kelompok'],
-                ['sel' => ['KAS DITERIMA DARI'], 'gaya' => 'jumlah'],
-            ];
-            foreach ($d['susunan']['terima'] as $i => $label) {
-                $baris[] = array_merge([($i + 1).'  '.$label], $sel3(fn ($x) => $x['nilai']['terima'][$label]));
-            }
-            $baris[] = ['sel' => ['KAS DIKELUARKAN UNTUK'], 'gaya' => 'jumlah'];
-            foreach ($d['susunan']['keluar'] as $i => $label) {
-                $baris[] = array_merge([($i + 1).'  '.$label], $sel3(fn ($x) => $x['nilai']['keluar'][$label]));
-            }
-            $baris[] = ['sel' => array_merge(['KAS NETO DITERIMA (DIGUNAKAN) UNTUK AKTIVITAS OPERASI'], $sel3(fn ($x) => $x['operasi'])), 'gaya' => 'jumlah'];
-            $baris[] = ['sel' => ['II. AKTIVITAS INVESTASI'], 'gaya' => 'kelompok'];
-            $baris[] = array_merge(['1  Pembelian Aktiva Tetap'], $sel3(fn ($x) => $x['nilai']['investasi']['Pembelian Aktiva Tetap']));
-            $baris[] = ['sel' => array_merge(['KAS NETO DITERIMA (DIGUNAKAN) UNTUK AKTIVITAS INVESTASI'], $sel3(fn ($x) => $x['investasi'])), 'gaya' => 'jumlah'];
-            if (collect($h)->contains(fn ($x) => $x['pendanaan'] !== 0)) {
-                $baris[] = ['sel' => array_merge(['III. AKTIVITAS PENDANAAN'], $sel3(fn ($x) => $x['pendanaan'])), 'gaya' => 'jumlah'];
-            }
-            $baris[] = ['sel' => array_merge(['KENAIKAN (PENURUNAN) NETO DALAM KAS/SETARA KAS'], $sel3(fn ($x) => $x['kenaikan'])), 'gaya' => 'total'];
-            $lembar[] = ['nama' => 'Arus Kas', 'judul' => $kepala('Laporan Arus Kas'), 'kolom' => $kolom3($d['kolom']), 'baris' => $baris, 'lebar' => [58, 18, 18, 18]];
+        if (isset($isi['tabel'])) {
+            $gaya = ['judul' => 'kelompok', 'subjudul' => 'kelompok', 'jumlah' => 'jumlah', 'total' => 'total'];
+            $lembar[] = ['nama' => mb_substr(['posisi' => 'Posisi Keuangan', 'aktivitas' => 'Aktivitas', 'arus-kas' => 'Arus Kas', 'calk' => 'CALK'][$isi['jenis']], 0, 31), 'judul' => $kepala($isi['judul']),
+                'kolom' => array_map('strtoupper', $isi['tabel']['kolom']), 'lebar' => [58, 20, 20, 20],
+                'baris' => array_map(fn ($b) => ['sel' => [($b['no'] ? $b['no'].'  ' : '').$b['nama'], ...array_map($rp, $b['nilai'])], 'gaya' => $gaya[$b['gaya']] ?? null], $isi['tabel']['baris'])];
         }
 
         if (isset($isi['kinerja'])) {
@@ -234,19 +176,6 @@ class LaporanController extends Controller
             $baris[] = ['Efektivitas (%)', $d['persen_efektivitas'], 'Skor', $d['skor_efektivitas']];
             $lembar[] = ['nama' => 'Kinerja', 'judul' => $kepala('Kinerja'), 'baris' => $baris, 'lebar' => [48, 20, 12, 20],
                 'format' => ['B1:B200' => '#,##0.##']];
-        }
-
-        if (isset($isi['calk'])) {
-            $d = $isi['calk'];
-            $baris = [];
-            foreach ([...$d['pos'], ...$d['hasil_usaha']] as $pos) {
-                $baris[] = ['sel' => [$pos['judul'], $rp($pos['total'][0]), $rp($pos['total'][1])], 'gaya' => 'jumlah'];
-                foreach ($pos['rincian'] as [$nama, $nilai]) {
-                    $baris[] = ['   '.$nama, $rp($nilai[0]), $rp($nilai[1])];
-                }
-            }
-            $lembar[] = ['nama' => 'CALK', 'judul' => $kepala('Catatan atas Laporan Keuangan'),
-                'kolom' => ['URAIAN', Fungsi::tanggal($d['kolom'][0], 'd M Y'), Fungsi::tanggal($d['kolom'][1], 'd M Y')], 'baris' => $baris, 'lebar' => [55, 20, 20]];
         }
 
         if (isset($isi['kolektibilitas'])) {

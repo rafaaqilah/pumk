@@ -72,8 +72,8 @@ class DashboardController extends Controller
             return null;
         }
 
-        $tahun = now()->year;
-        $kinerja = Fungsi::laporanKinerja(now()->toDateString());
+        $tahun = Fungsi::tanggalData()->year;
+        $kinerja = Fungsi::laporanKinerja(Fungsi::tanggalData()->endOfMonth()->toDateString());
         $angsuran = Jurnal::query()->where('jenis', 'Angsuran')->whereYear('tanggal', $tahun)->with('detail')->get();
         $perBulan = collect(range(1, 12))->mapWithKeys(fn ($b) => [$b => $angsuran
             ->filter(fn ($j) => (int) $j->tanggal->month === $b)

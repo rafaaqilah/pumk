@@ -26,7 +26,7 @@ class KontrakController extends Controller
         $filter = $request->validate([
             'cari' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(self::STATUS)],
-            'tahun' => ['nullable', 'integer', 'min:2000', 'max:2100'],
+            'tahun' => ['nullable', 'integer', 'min:1990', 'max:2100'],
         ]);
 
         $daftarKontrak = Mitra::query()
@@ -88,7 +88,7 @@ class KontrakController extends Controller
                 }
             }],
             'id_proposal' => ['nullable', 'integer', Rule::exists('proposal_mitra', 'id')->where('status', 'Diterima')],
-            'tanggal_kontrak' => ['required', 'date'],
+            'tanggal_kontrak' => ['required', 'date', Mitra::setelahPkbl()],
             'mulai_cicil' => ['required', 'date', 'after_or_equal:tanggal_kontrak'],
             'lama_bulan' => ['required', 'integer', 'min:1', 'max:36'],
             'pinjaman' => ['required', 'string', 'max:30'],
@@ -183,7 +183,7 @@ class KontrakController extends Controller
         $sudahDisalurkan = Fungsi::posisi($kontrak, now()->toDateString())['disalurkan'];
 
         $data = $request->validate([
-            'tanggal_kontrak' => ['required', 'date'],
+            'tanggal_kontrak' => ['required', 'date', ...($kontrak->dataLama() ? [] : [Mitra::setelahPkbl()])],
             'mulai_cicil' => ['required', 'date', 'after_or_equal:tanggal_kontrak'],
             'lama_bulan' => ['required', 'integer', 'min:1', 'max:120'],
             'pinjaman' => ['required', 'string', 'max:30'],

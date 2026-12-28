@@ -37,8 +37,8 @@ class JurnalController extends Controller
             'cari' => ['nullable', 'string', 'max:100'],
             'lihat' => ['nullable', 'integer'],
         ]);
-        $dari = $filter['dari'] ?? now()->startOfMonth()->toDateString();
-        $sampai = $filter['sampai'] ?? now()->endOfMonth()->toDateString();
+        $dari = $filter['dari'] ?? (isset($filter['sampai']) ? \Illuminate\Support\Carbon::parse($filter['sampai']) : Fungsi::tanggalData())->startOfMonth()->toDateString();
+        $sampai = $filter['sampai'] ?? max($dari, Fungsi::tanggalData()->endOfMonth()->toDateString());
 
         $daftarJurnal = Jurnal::query()
             ->whereBetween('tanggal', [$dari, $sampai])
@@ -106,7 +106,7 @@ class JurnalController extends Controller
     public function simpan(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'tanggal' => ['required', 'date', 'before_or_equal:today', Mitra::setelahPkbl()],
             'jenis' => ['required', Rule::in(Jurnal::JENIS)],
             'no_kontrak' => ['nullable', Mitra::harusAda()],
             'keterangan' => ['required', 'string', 'max:255'],

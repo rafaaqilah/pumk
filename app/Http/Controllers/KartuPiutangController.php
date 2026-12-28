@@ -22,7 +22,7 @@ class KartuPiutangController extends Controller
             'provinsi' => ['nullable', Rule::in(array_keys(config('tjsl.wilayah')))],
             'kabupaten' => ['nullable', 'string', 'max:60'],
             'sektor' => ['nullable', Rule::in(config('tjsl.sektor'))],
-            'tahun' => ['nullable', 'integer', 'min:2000', 'max:2100'],
+            'tahun' => ['nullable', 'integer', 'min:1990', 'max:2100'],
             'kolektibilitas' => ['nullable', Rule::in([...array_keys(config('tjsl.kolektibilitas')), 'Lunas', 'Belum Disalurkan'])],
             'kontrak' => ['nullable', 'string', 'max:30'],
         ]);

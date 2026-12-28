@@ -79,7 +79,7 @@
                             <tr>
                                 <td class="whitespace-nowrap">{{ Fungsi::tanggal($t['tanggal']) }}</td>
                                 <td class="whitespace-nowrap font-mono text-xs">{{ $t['no_bukti'] }}</td>
-                                <td>@if ($t['no_kontrak'])<a class="tautan" href="{{ route('kartu-piutang', ['kontrak' => $t['no_kontrak']]) }}">{{ $t['no_kontrak'] }}</a>@else–@endif</td>
+                                <td>@if ($t['no_kontrak'] && ! $t['nama']){{ $t['no_kontrak'] }}@elseif ($t['no_kontrak'])<a class="tautan" href="{{ route('kartu-piutang', ['kontrak' => $t['no_kontrak']]) }}">{{ $t['no_kontrak'] }}</a>@else–@endif</td>
                                 <td>{{ $t['nama'] ?? '–' }}</td>
                                 <td class="text-xs">{{ $t['wilayah'] ?? '–' }}</td>
                                 <td class="angka">{{ Fungsi::angka($t['pokok']) }}</td>

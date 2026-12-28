@@ -51,6 +51,7 @@ class DataPkbl
 
         $isi = [
             ['Produk / jenis usaha', $produk],
+            ['Produk / jasa (nama usaha di PKBL)', in_array(trim((string) $m->prodJasa), ['0', '-'], true) ? '' : trim((string) $m->prodJasa)],
             ['Skala usaha', ucfirst($nama('skalausaha', 'skala', $m->skalaUsaha))],
             ['Nilai aset', $uang($m->nilaiAset)],
             ['Omzet', $uang($m->nilaiOmset)],
@@ -307,12 +308,49 @@ class DataPkbl
                 $m = $mitra->get($no);
                 $hasil->push(['kelompok' => $kelompok, 'no' => $no, 'nama' => $m?->nama_peminjam ?? '–', 'kabupaten' => $m?->kabupaten ?? '–',
                     'sektor' => $m?->sektor ?? '–', 'status' => ucwords(strtolower(trim($b->status))), 'sisa' => Fungsi::sen((string) $b->sisapinjaman),
-                    'ada' => $m !== null]);
+                    'ada' => $m !== null, 'sisih' => isset($b->alokasisisih) ? Fungsi::sen((string) $b->alokasisisih) : null]);
             }
         }
 
         // Satu mitra cukup muncul sekali
         return $hasil->unique('no')->values();
+    }
+
+    /**
+     * Penyisihan piutang 2024 di jurnal PKBL tidak sama dengan yang tercatat di tabel neraca24 (penyisihan Desember 2023 dijurnal dua kali,
+     * lalu Januari 2024 dijurnal sebesar saldo penuh). Angkanya tidak diubah; hanya diberi catatan sampai ada penyisihan baru.
+     */
+    public static function catatanPenyisihan(string $sampai): ?string
+    {
+        if ($sampai < '2024-01-31' || DB::table('jurnal')->where('jenis', 'Penyisihan')->where('dikecualikan', 0)->whereBetween('tanggal', ['2024-07-01', $sampai])->exists()) {
+            return null;
+        }
+        $baris = self::baris('neraca', 2024)->get(4);
+        $pkbl = null;
+        foreach (self::BULAN as $i => $b) {
+            if (self::sampai(2024, $i + 1) && sprintf('2024-%02d-01', $i + 1) <= $sampai && ($n = self::sen($baris, $b.'24')) !== 0) {
+                $pkbl = [$n, Carbon::create(2024, $i + 1, 1)];
+            }
+        }
+        $jurnal = -(Fungsi::saldoSemuaAkun($sampai)[config('tjsl.akun.penyisihan_piutang')] ?? 0);
+        if (! $pkbl || $pkbl[0] === $jurnal) {
+            return null;
+        }
+
+        return 'Perlu dicek akuntansi: Alokasi Penyisihan Piutang Mitra Binaan di jurnal PKBL '.Fungsi::rupiah($jurnal).', sedangkan di tabel neraca PKBL per '
+            .Fungsi::tanggal($pkbl[1], 'F Y').' '.Fungsi::rupiah($pkbl[0]).'. Laporan ini memakai angka jurnal. Koreksinya lewat menu Penyisihan Piutang.';
+    }
+
+    /** Saldo per kategori kolektibilitas (sen) pada akhir satu bulan menurut PKBL; null bila bulannya tidak ada. @return array<string, int>|null */
+    public static function umurPiutang(string $tanggal): ?array
+    {
+        $t = Carbon::parse($tanggal);
+        if ($t->toDateString() !== $t->copy()->endOfMonth()->toDateString() || ! self::sampai($t->year, $t->month)) {
+            return null;
+        }
+        $baris = collect(self::aging($t->year))->firstWhere('nama', Fungsi::tanggal($t, 'F Y'));
+
+        return $baris ? ['Lancar' => $baris['nilai'][0], 'Kurang Lancar' => $baris['nilai'][1], 'Diragukan' => $baris['nilai'][2], 'Macet' => $baris['nilai'][3]] : null;
     }
 
     /** Umur piutang (aging) per bulan. Bulan yang tercatat di lebih dari satu tabel hanya diambil sekali. */
@@ -388,5 +426,47 @@ class DataPkbl
         ksort($rekap);
 
         return array_values($rekap);
+    }
+
+    /**
+     * Dana yang disalurkan menurut jurnal PKBL dalam satu tahun: satu baris per akun piutang (per sektor).
+     * PKBL mencatatnya per bulan dan sektor, bukan per mitra, jadi tidak dipasangkan ke kontrak mana pun.
+     * "bri" = disalurkan lewat kerja sama BRI (akun 103080000), yang tidak punya kontrak di tabel mitra.
+     *
+     * @return \Illuminate\Support\Collection<int, array{tanggal: string, bukti: string, keterangan: string, sektor: string, rekening: string, jumlah: int, bri: bool}>
+     */
+    public static function penyaluranJurnal(int $tahun): \Illuminate\Support\Collection
+    {
+        $akun = \App\Models\Akun::query()->get()->keyBy('korek');
+
+        return DB::table('jurnal')->where('dikecualikan', 0)->whereNull('nokontrak')->whereYear('tanggal', $tahun)
+            ->where(fn ($q) => $q->where('jenis', 'Penyaluran')->orWhereIn('id_transaksi', fn ($s) => $s->select('id_transaksi')->from('jurnal')
+                ->where('id_akun', '103080000')->where('pemasukan', '>', 0)->where('dikecualikan', 0)))
+            ->orderBy('id_opex')->get()->groupBy('id_transaksi')->flatMap(function ($baris) use ($akun) {
+                $kas = $baris->filter(fn ($b) => str_starts_with(trim($b->id_akun), '10101'));
+                $rekening = $kas->map(fn ($b) => $akun->get(trim($b->id_akun))?->nama ?? trim($b->id_akun))->unique()->join(', ');
+
+                // 1010601xx = piutang pinjaman per sektor; pengembalian kelebihan cicilan (1010602xx) bukan penyaluran
+                return $baris->filter(fn ($b) => str_starts_with(trim($b->id_akun), '1010601') || trim($b->id_akun) === '103080000')->map(fn ($b) => [
+                    'tanggal' => $b->tanggal, 'bukti' => trim($b->nobukti), 'keterangan' => trim($b->keterangan),
+                    'bri' => trim($b->id_akun) === '103080000',
+                    'sektor' => trim($b->id_akun) === '103080000' ? 'Kerja sama BRI' : trim(str_replace('Sektor', '', (string) \Illuminate\Support\Str::afterLast($akun->get(trim($b->id_akun))?->nama_asli ?? trim($b->id_akun), '/'))),
+                    'rekening' => $rekening, 'jumlah' => Fungsi::sen((string) $b->pemasukan) - Fungsi::sen((string) $b->pengeluaran),
+                ]);
+            })->sortBy([['tanggal', 'desc'], ['bukti', 'desc']])->values();
+    }
+
+    /** Rekap dana yang disalurkan per bulan (tabel danayangdisalurkan22 s.d. 24), angka s.d. bulan itu. @return array<int, int> bulan => sen */
+    public static function danaDisalurkan(int $tahun): array
+    {
+        $baris = self::baris('danayangdisalurkan', $tahun)->get(3);
+        $hasil = [];
+        foreach (self::BULAN as $i => $b) {
+            if (self::sampai($tahun, $i + 1)) {
+                $hasil[$i + 1] = self::sen($baris, $b.substr((string) $tahun, -2));
+            }
+        }
+
+        return array_filter($hasil) ? $hasil : [];
     }
 }

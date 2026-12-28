@@ -1,8 +1,8 @@
 @php
     use App\Support\Fungsi;
     $bobot = collect(config('tjsl.kolektibilitas'))->map(fn ($a) => $a['bobot']);
-    $totalSaldo = $rekapKategori->sum('saldo');
-    $tertimbang = $rekapKategori->map(fn ($r, $k) => intdiv($r["saldo"] * $bobot[$k], 100))->sum();
+    $totalSaldo = $rekapKategori->sum('dinilai');
+    $tertimbang = $rekapKategori->map(fn ($r, $k) => intdiv($r["dinilai"] * $bobot[$k], 100))->sum();
 @endphp
 <x-layouts.app judul="Kolektibilitas" :subjudul="'Kategori setiap Mitra Binaan per '.Fungsi::tanggal($tanggal, 'd F Y').' · dihitung dari jurnal'">
     @php
@@ -22,7 +22,7 @@
         <div class="rp-kartu-ringkas" style="background: #1B2A6B; color: #fff">
             <p class="rp-kr-label" style="color: #C7D2EE">Tingkat pengembalian</p>
             <p class="rp-kr-nilai">{{ $totalSaldo > 0 ? number_format($tertimbang / $totalSaldo * 100, 2, ',', '.') : '0,00' }}%</p>
-            <p class="rp-kr-ket" style="color: #C7D2EE" title="{{ Fungsi::angka($tertimbang) }} ÷ {{ Fungsi::angka($totalSaldo) }}">Saldo tertimbang ÷ total saldo</p>
+            <p class="rp-kr-ket" style="color: #C7D2EE" title="{{ Fungsi::angka($tertimbang) }} ÷ {{ Fungsi::angka($totalSaldo) }}">Tanpa Piutang Bermasalah</p>
         </div>
     </div>
 

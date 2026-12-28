@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Mitra;
 use App\Models\Penyaluran;
+use App\Support\DataPkbl;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -22,10 +24,12 @@ class PenyaluranController extends Controller
     public function index(Request $request): View|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         $filter = $request->validate([
-            'tahun' => ['nullable', 'integer', 'min:2000', 'max:2100'],
+            'tahun' => ['nullable', 'integer', 'min:1990', 'max:2100'],
             'cari' => ['nullable', 'string', 'max:100'],
         ]);
-        $tahun = (int) ($filter['tahun'] ?? now()->year);
+        // Tanpa pilihan tahun: tahun ini bila sudah ada penyalurannya, selain itu tahun terakhir yang ada datanya
+        $tahun = (int) ($filter['tahun'] ?? DB::table('penyaluran')->join('mitra', 'mitra.id', '=', 'penyaluran.id_mitra')
+            ->max(DB::raw('YEAR(COALESCE(penyaluran.tanggal, mitra.tglkontrak))')) ?? now()->year);
 
         if ($request->query('unduh') === 'excel') {
             $daftar = Penyaluran::query()->with(['kontrak', 'jurnal', 'rekening'])->tahun($tahun)->orderByRaw('COALESCE(penyaluran.tanggal, mitra.tglkontrak)')->get();
@@ -38,6 +42,10 @@ class PenyaluranController extends Controller
                         (string) $d->rekening?->nama, $d->bank_tujuan, (string) $d->no_rekening_tujuan, (string) $d->atas_nama, (string) $d->no_referensi, Fungsi::rp(Fungsi::sen($d->jumlah)), (string) $d->jurnal?->nobukti])->all(),
                     ['sel' => ['Jumlah', $daftar->count().' mitra', '', '', '', '', '', '', '', '', '', '', Fungsi::rp($daftar->sum(fn ($d) => Fungsi::sen($d->jumlah))), ''], 'gaya' => 'total'],
                 ],
+            ], [
+                'nama' => 'Jurnal PKBL', 'judul' => ['DANA YANG DISALURKAN MENURUT JURNAL PKBL', 'Tahun '.$tahun],
+                'kolom' => ['Tanggal', 'Keterangan', 'Sektor', 'Dari rekening', 'No bukti', 'Jumlah'],
+                'baris' => DataPkbl::penyaluranJurnal($tahun)->map(fn ($j) => [Fungsi::tanggal($j['tanggal'], 'd/m/Y'), $j['keterangan'], $j['sektor'], $j['rekening'], $j['bukti'], Fungsi::rp($j['jumlah'])])->all(),
             ]]);
         }
 
@@ -47,6 +55,8 @@ class PenyaluranController extends Controller
                 ->tahun($tahun)
                 ->when($filter['cari'] ?? null, fn ($q, $v) => $q->whereHas('kontrak', fn ($k) => $k->cari($v)))
                 ->orderByRaw('COALESCE(penyaluran.tanggal, mitra.tglkontrak) DESC')->orderByDesc('penyaluran.id')->get(),
+            'rekapPkbl' => $tahun >= 2022 && $tahun <= 2024 ? DataPkbl::danaDisalurkan($tahun) : [],
+            'jurnalPkbl' => DataPkbl::penyaluranJurnal($tahun),
             'tahun' => $tahun,
             'cari' => $filter['cari'] ?? null,
             'pilihKontrak' => $request->string('kontrak')->toString() ?: null,
@@ -70,7 +80,7 @@ class PenyaluranController extends Controller
                     $gagal('Kontrak ini sudah tercatat disalurkan.');
                 }
             }],
-            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'tanggal' => ['required', 'date', 'before_or_equal:today', Mitra::setelahPkbl()],
             'rekening_sumber' => ['required', Rule::in(array_keys(config('tjsl.rekening_penerimaan')))],
             'bank_tujuan' => ['required', 'string', 'max:30'],
             'no_rekening_tujuan' => ['nullable', 'string', 'max:30'],

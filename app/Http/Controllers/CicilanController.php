@@ -25,8 +25,9 @@ class CicilanController extends Controller
             'sampai' => ['nullable', 'date', 'after_or_equal:dari'],
             'cari' => ['nullable', 'string', 'max:100'],
         ]);
-        $dari = $data['dari'] ?? now()->startOfMonth()->toDateString();
-        $sampai = $data['sampai'] ?? now()->toDateString();
+        $awal = Fungsi::tanggalData();
+        $dari = $data['dari'] ?? (isset($data['sampai']) ? \Illuminate\Support\Carbon::parse($data['sampai']) : Fungsi::tanggalData())->startOfMonth()->toDateString();
+        $sampai = $data['sampai'] ?? max($dari, min(now()->toDateString(), $awal->copy()->endOfMonth()->toDateString()));
 
         $daftarCicilan = Fungsi::daftarCicilan($dari, $sampai, $data['cari'] ?? null)->reverse()->values();
 
@@ -95,7 +96,7 @@ class CicilanController extends Controller
     {
         return $request->validate([
             'no_kontrak' => ['required', Mitra::harusAda()],
-            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'tanggal' => ['required', 'date', 'before_or_equal:today', Mitra::setelahPkbl()],
             'jumlah' => ['required', 'string', 'max:30'],
             'referensi' => ['nullable', 'string', 'max:60'],
             'keterangan' => ['nullable', 'string', 'max:255'],

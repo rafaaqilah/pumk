@@ -47,6 +47,9 @@ class TagihanController extends Controller
             'terakhir' => $terakhir,
             'suratTerbit' => Penagihan::query()->where('cara', 'Surat')->with(['kontrak', 'bukti'])->orderByDesc('tanggal')->orderByDesc('id')->paginate(20, ['*'], 'hal_surat')->withQueryString(),
             'riwayat' => Penagihan::query()->with(['kontrak', 'pembuat', 'bukti'])->orderByDesc('tanggal')->orderByDesc('id')->paginate(25, ['*'], 'hal_riwayat')->withQueryString(),
+            // Tanggal penagihan yang tercatat di PKBL (tidak sebelum kontraknya), hanya dibaca dari tabel mitra
+            'riwayatPkbl' => Mitra::query()->where('tglkontrak', '<=', Mitra::AKHIR_PKBL)->whereBetween('tglpenagihan', ['1980-01-01', Mitra::AKHIR_PKBL])
+                ->whereColumn('tglpenagihan', '>=', 'tglkontrak')->orderByDesc('tglpenagihan')->orderByDesc('id')->get(),
             'filter' => $filter,
             'tab' => $filter['tab'] ?? 'tunggakan',
         ]);
@@ -157,7 +160,7 @@ class TagihanController extends Controller
     {
         $data = $request->validate([
             'no_kontrak' => ['required', Mitra::harusAda()],
-            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'tanggal' => ['required', 'date', 'before_or_equal:today', Mitra::setelahPkbl()],
         ]);
         $kontrak = Mitra::nomorAtauGagal($data['no_kontrak']);
         $posisi = Fungsi::posisi($kontrak, $data['tanggal']);

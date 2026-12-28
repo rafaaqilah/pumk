@@ -12,13 +12,20 @@ use Illuminate\View\View;
  */
 class NeracaSaldoController extends Controller
 {
-    public function index(Request $request): View|\Symfony\Component\HttpFoundation\StreamedResponse
+    public function index(Request $request): View|\Illuminate\Http\RedirectResponse|\Symfony\Component\HttpFoundation\StreamedResponse
     {
+        if ($bulan = $request->validate(['bulan_laporan' => ['nullable', 'date_format:Y-m']])['bulan_laporan'] ?? null) {
+            return redirect()->route('neraca-saldo', ['periode' => $bulan]);
+        }
         if ($request->query('sumber') === 'pkbl') {
             return app(ArsipLaporanController::class)->tampil($request, 'neraca-saldo');
         }
 
-        $periode = $request->validate(['periode' => ['nullable', 'date_format:Y-m']])['periode'] ?? now()->format('Y-m');
+        $dipilih = $request->validate(['periode' => ['nullable', 'date_format:Y-m']])['periode'] ?? null;
+        if ($pkbl = ArsipLaporanController::periodePkbl($request, 'neraca-saldo', $dipilih ? array_map('intval', explode('-', $dipilih)) : null)) {
+            return app(ArsipLaporanController::class)->tampil($request->merge(['periode' => sprintf('%d-%02d', ...$pkbl)]), 'neraca-saldo');
+        }
+        $periode = $dipilih ?? Fungsi::tanggalData()->format('Y-m');
         $dari = Carbon::parse($periode.'-01')->toDateString();
         $sampai = Carbon::parse($periode.'-01')->endOfMonth()->toDateString();
 

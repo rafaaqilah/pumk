@@ -422,6 +422,16 @@ class Mitra extends Model
         return $query->whereIn('mitra.nokontrak', collect($nomor)->flatMap(fn ($n) => [trim((string) $n), str_replace('-', '/', trim((string) $n))])->unique()->all());
     }
 
+    /** Aturan validasi: data sampai 30 Juni 2024 hanya dari PKBL, jadi inputan baru harus sesudahnya (tidak dobel). */
+    public static function setelahPkbl(): \Closure
+    {
+        return function (string $kolom, mixed $nilai, \Closure $gagal) {
+            if (strtotime((string) $nilai) !== false && date('Y-m-d', strtotime((string) $nilai)) <= self::AKHIR_PKBL) {
+                $gagal('Data sampai 30 Juni 2024 sudah diambil dari PKBL. Tanggal inputan baru mulai 1 Juli 2024.');
+            }
+        };
+    }
+
     /** Aturan validasi "nomor kontrak harus ada". */
     public static function harusAda(): \Closure
     {
@@ -441,6 +451,12 @@ class Mitra extends Model
     {
         return $query->when($provinsi, fn ($q, $v) => $q->whereIn('lokasiUsaha', Wilayah::lokasiProvinsi($v)))
             ->when($kabupaten, fn ($q, $v) => $q->where('lokasiUsaha', Wilayah::lokasi($v)));
+    }
+
+    /** Masuk Piutang Bermasalah di PKBL: tidak ikut perhitungan tingkat pengembalian. */
+    public function bermasalah(): bool
+    {
+        return strtoupper(trim((string) $this->tdkbermasalah)) === 'MASALAH';
     }
 
     /** Kontrak dari data PKBL (bukan dibuat di aplikasi ini). */

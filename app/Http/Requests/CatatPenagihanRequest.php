@@ -28,7 +28,7 @@ class CatatPenagihanRequest extends FormRequest
         return [
             'no_kontrak' => ['required', \App\Models\Mitra::harusAda()],
             'cara' => ['required', Rule::in(['WhatsApp', 'Telepon', 'Kunjungan'])],
-            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'tanggal' => ['required', 'date', 'before_or_equal:today', \App\Models\Mitra::setelahPkbl()],
             'hasil' => ['nullable', 'string', 'max:255'],
             'janji_bayar' => ['nullable', 'date', 'after_or_equal:tanggal'],
             'bukti' => ['nullable', 'required_if:cara,Kunjungan', 'array', 'max:'.self::MAKS_FILE],

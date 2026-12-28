@@ -10,6 +10,7 @@
     {{-- Pilihan periode --}}
     <x-kartu class="mb-6 print:hidden" rapat>
         <form method="GET" action="{{ route($rute) }}" data-tanpa-otomatis class="flex flex-wrap items-end gap-3 px-6 py-4" x-data="{ periode: '{{ $periode }}' }">
+            @if (request('sumber') === 'sistem')<input type="hidden" name="sumber" value="sistem">@endif
             <div>
                 <span class="mb-1.5 block text-sm font-medium text-slate-700">Periode laporan</span>
                 <div class="inline-flex min-h-11 rounded-xl bg-slate-100 p-1 ring-1 ring-slate-200" role="radiogroup">
@@ -45,26 +46,20 @@
         <div class="flex flex-wrap gap-2 border-t border-slate-100 px-6 py-3 text-xs">
             @foreach (\App\Http\Controllers\LaporanController::JENIS as $kunci => $nama)
                 @php $r = ['manajemen' => 'laporan', 'posisi' => 'laporan.posisi', 'aktivitas' => 'laporan.aktivitas', 'arus-kas' => 'laporan.arus-kas', 'kinerja' => 'laporan.kinerja', 'calk' => 'laporan.calk', 'kolektibilitas' => 'laporan.kolektibilitas'][$kunci]; @endphp
-                <a href="{{ route($r, ['periode' => $periode, 'tahun' => $tahun, 'nomor' => $nomor]) }}" @class(['rounded-full px-3 py-1.5 font-semibold ring-1', 'bg-navy-800 text-white ring-navy-800' => $kunci === $jenis, 'text-navy-700 ring-slate-300 hover:bg-slate-50' => $kunci !== $jenis])>{{ \Illuminate\Support\Str::before($nama, ' (') }}</a>
+                <a href="{{ route($r, ['periode' => $periode, 'tahun' => $tahun, 'nomor' => $nomor] + array_filter(['sumber' => request('sumber')])) }}" @class(['rounded-full px-3 py-1.5 font-semibold ring-1', 'bg-navy-800 text-white ring-navy-800' => $kunci === $jenis, 'text-navy-700 ring-slate-300 hover:bg-slate-50' => $kunci !== $jenis])>{{ \Illuminate\Support\Str::before($nama, ' (') }}</a>
             @endforeach
         </div>
     </x-kartu>
 
     <div class="space-y-6 print:space-y-0">
-        @isset($posisi)
-            <section class="halaman-laporan"><x-laporan.kepala judul="Laporan Posisi Keuangan" :sampai="$sampai" /><x-laporan.posisi :data="$posisi" /></section>
-        @endisset
-        @isset($aktivitas)
-            <section class="halaman-laporan"><x-laporan.kepala judul="Laporan Aktivitas" :sampai="$sampai" /><x-laporan.aktivitas :data="$aktivitas" :periode="$periode" /></section>
-        @endisset
-        @isset($arusKas)
-            <section class="halaman-laporan"><x-laporan.kepala judul="Laporan Arus Kas" :sampai="$sampai" /><x-laporan.arus-kas :data="$arusKas" :periode="$periode" /></section>
+        @if ($catatan ?? null)
+            <p class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">{{ $catatan }}</p>
+        @endif
+        @isset($tabel)
+            <section class="halaman-laporan"><x-laporan.kepala :judul="$judul" :sampai="$sampai" /><x-laporan.tabel :baris="$tabel['baris']" :kolom="$tabel['kolom']" /></section>
         @endisset
         @isset($kinerja)
             <section class="halaman-laporan"><x-laporan.kepala judul="Kinerja" :sampai="$sampai" /><x-laporan.kinerja :data="$kinerja" /></section>
-        @endisset
-        @isset($calk)
-            <section class="halaman-laporan"><x-laporan.kepala judul="Catatan atas Laporan Keuangan" :sampai="$sampai" /><x-laporan.calk :data="$calk" /></section>
         @endisset
         @isset($kolektibilitas)
             @if ($sampai > \App\Models\Mitra::AKHIR_PKBL)

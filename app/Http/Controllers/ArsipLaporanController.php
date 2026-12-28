@@ -34,6 +34,32 @@ class ArsipLaporanController extends Controller
         'calk' => 'laporan.calk', 'neraca-saldo' => 'neraca-saldo', 'aging' => 'laporan.kolektibilitas', 'piutang' => 'piutang-bermasalah',
     ];
 
+    /**
+     * Laporan yang sudah jadi di PKBL selalu didahulukan. Null bila bulan itu tidak ada di PKBL atau pengguna memilih
+     * "Hitungan sistem" (?sumber=sistem); saat itu laporan dihitung dari jurnal.
+     *
+     * @param  array{0:int, 1:int}|null  $periode  [tahun, bulan], null = belum dipilih
+     * @return array{0:int, 1:int}|null
+     */
+    public static function periodePkbl(Request $request, string $jenis, ?array $periode): ?array
+    {
+        if ($request->query('sumber') === 'sistem') {
+            return null;
+        }
+        $tersedia = DataPkbl::periodeTersedia($jenis);
+        if ($periode === null) {
+            // Menu baru dibuka: bulan terakhir di PKBL, kecuali sudah ada inputan baru di aplikasi
+            if (! $tersedia || Fungsi::tanggalData()->toDateString() > \App\Models\Mitra::AKHIR_PKBL) {
+                return null;
+            }
+            $tahun = max(array_keys($tersedia));
+
+            return [$tahun, max($tersedia[$tahun])];
+        }
+
+        return in_array($periode[1], $tersedia[$periode[0]] ?? [], true) ? $periode : null;
+    }
+
     public function piutang(Request $request): View|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         return $this->tampil($request, 'piutang');
@@ -42,7 +68,7 @@ class ArsipLaporanController extends Controller
     public function tampil(Request $request, string $jenis): View|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         $data = $request->validate([
-            'tahun' => ['nullable', 'integer', 'between:2022,2024'],
+            'tahun' => ['nullable', 'integer', 'between:2021,2024'],
             'bulan' => ['nullable', 'integer', 'between:1,12'],
             'periode' => ['nullable', 'date_format:Y-m'],
             'cari' => ['nullable', 'string', 'max:100'],
@@ -124,8 +150,8 @@ class ArsipLaporanController extends Controller
     {
         $rp = fn ($v) => Fungsi::rp($v);
         if ($isi['piutang'] !== null) {
-            $kolom = ['Kelompok', 'NK', 'Nama', 'Kabupaten/kota', 'Sektor', 'Status', 'Sisa pinjaman'];
-            $baris = $isi['piutang']->map(fn ($b) => [$b['kelompok'], $b['no'], $b['nama'], $b['kabupaten'], $b['sektor'], $b['status'], $rp($b['sisa'])])->all();
+            $kolom = ['Kelompok', 'NK', 'Nama', 'Kabupaten/kota', 'Sektor', 'Status', 'Sisa pinjaman', 'Penyisihan'];
+            $baris = $isi['piutang']->map(fn ($b) => [$b['kelompok'], $b['no'], $b['nama'], $b['kabupaten'], $b['sektor'], $b['status'], $rp($b['sisa']), $b['sisih'] === null ? '' : $rp($b['sisih'])])->all();
         } elseif ($k = $isi['kinerja']) {
             $kolom = ['Uraian', 'Saldo', 'Bobot (%)', 'Timbang'];
             $baris = [

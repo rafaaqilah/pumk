@@ -20,6 +20,7 @@
     <x-kartu rapat>
         <div class="flex flex-wrap items-end justify-between gap-3 px-6 py-4 print:hidden">
             <form method="GET" class="flex flex-wrap items-end gap-3">
+            @if (request('sumber') === 'sistem')<input type="hidden" name="sumber" value="sistem">@endif
                 <x-field name="periode" label="Periode (bulan)" jenis="month" :value="$periode" />
                 <x-tombol type="submit" ikon="cari">Tampilkan</x-tombol>
                 <x-tombol type="button" varian="sekunder" ikon="cetak" x-data x-on:click="window.print()">Cetak</x-tombol>

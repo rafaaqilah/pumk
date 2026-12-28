@@ -94,7 +94,7 @@ class PenyisihanController extends Controller
     {
         $sektorList = config('tjsl.sektor');
         $data = $request->validate([
-            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'tanggal' => ['required', 'date', 'before_or_equal:today', \App\Models\Mitra::setelahPkbl()],
             'nilai' => ['required', 'array'],
             'nilai.*' => ['nullable', 'string', 'max:30'],
         ]);

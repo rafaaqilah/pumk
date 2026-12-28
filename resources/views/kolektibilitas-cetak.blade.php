@@ -9,7 +9,9 @@
     ][$jenis];
     $bobot = collect(config('tjsl.kolektibilitas'))->map(fn ($a) => $a['bobot']);
     $totalSaldo = $rekapKategori->sum('saldo');
-    $tertimbang = $rekapKategori->map(fn ($r, $k) => intdiv($r['saldo'] * $bobot[$k], 100))->sum();
+    // Tingkat pengembalian dihitung tanpa Piutang Bermasalah, sama dengan Laporan Kinerja
+    $totalDinilai = $rekapKategori->sum('dinilai');
+    $tertimbang = $rekapKategori->map(fn ($r, $k) => intdiv($r['dinilai'] * $bobot[$k], 100))->sum();
     $keteranganFilter = collect([
         ($filter['provinsi'] ?? null) ? 'Provinsi '.$filter['provinsi'] : null,
         ($filter['kabupaten'] ?? null) ? $filter['kabupaten'] : null,
@@ -119,16 +121,16 @@
             <p class="mt-2 text-xs text-slate-500">Angka dalam kurung = jumlah mitra.</p>
         @else
             <table class="kc-tabel" style="max-width: 760px">
-                <thead><tr><th>Kategori</th><th class="kc-angka">Jumlah mitra</th><th class="kc-angka">Saldo pokok</th><th class="kc-angka">Bobot</th><th class="kc-angka">Saldo tertimbang</th></tr></thead>
+                <thead><tr><th>Kategori</th><th class="kc-angka">Jumlah mitra</th><th class="kc-angka">Saldo pokok</th><th class="kc-angka">Tanpa Piutang Bermasalah</th><th class="kc-angka">Bobot</th><th class="kc-angka">Saldo tertimbang</th></tr></thead>
                 <tbody>
                     @foreach ($rekapKategori as $k => $r)
                         <tr><td>{{ $k }}</td><td class="kc-angka">{{ $r['jumlah'] }}</td><td class="kc-angka">{{ Fungsi::angka($r['saldo']) }}</td>
-                            <td class="kc-angka">{{ $bobot[$k] }}%</td><td class="kc-angka">{{ Fungsi::angka(intdiv($r['saldo'] * $bobot[$k], 100)) }}</td></tr>
+                            <td class="kc-angka">{{ Fungsi::angka($r['dinilai']) }}</td><td class="kc-angka">{{ $bobot[$k] }}%</td><td class="kc-angka">{{ Fungsi::angka(intdiv($r['dinilai'] * $bobot[$k], 100)) }}</td></tr>
                     @endforeach
                 </tbody>
                 <tfoot>
-                    <tr><td>Jumlah</td><td class="kc-angka">{{ $rekapKategori->sum('jumlah') }}</td><td class="kc-angka">{{ Fungsi::angka($totalSaldo) }}</td><td></td><td class="kc-angka">{{ Fungsi::angka($tertimbang) }}</td></tr>
-                    <tr><td colspan="4">Tingkat pengembalian (tertimbang)</td><td class="kc-angka">{{ $totalSaldo > 0 ? number_format($tertimbang / $totalSaldo * 100, 2, ',', '.') : '0,00' }}%</td></tr>
+                    <tr><td>Jumlah</td><td class="kc-angka">{{ $rekapKategori->sum('jumlah') }}</td><td class="kc-angka">{{ Fungsi::angka($totalSaldo) }}</td><td class="kc-angka">{{ Fungsi::angka($totalDinilai) }}</td><td></td><td class="kc-angka">{{ Fungsi::angka($tertimbang) }}</td></tr>
+                    <tr><td colspan="5">Tingkat pengembalian (tertimbang)</td><td class="kc-angka">{{ $totalDinilai > 0 ? number_format($tertimbang / $totalDinilai * 100, 2, ',', '.') : '0,00' }}%</td></tr>
                 </tfoot>
             </table>
         @endif

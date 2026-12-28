@@ -79,7 +79,7 @@ class SurveiController extends Controller
     {
         $data = $request->validate([
             'id_proposal' => ['required', Rule::exists('proposal_mitra', 'id')->whereIn('status', ['Diajukan', 'Disurvei'])],
-            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'tanggal' => ['required', 'date', 'before_or_equal:today', Mitra::setelahPkbl()],
             'petugas' => ['required', 'string', 'max:100'],
             'petugas_2' => ['nullable', 'string', 'max:100', 'different:petugas'],
             'mulai_usaha' => ['nullable', 'date', 'before_or_equal:today'],

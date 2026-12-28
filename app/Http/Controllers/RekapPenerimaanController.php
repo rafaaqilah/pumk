@@ -20,12 +20,12 @@ class RekapPenerimaanController extends Controller
     {
         $data = $request->validate([
             'mode' => ['nullable', 'in:bulanan,tahunan'],
-            'tahun' => ['nullable', 'integer', 'min:2000', 'max:2100'],
+            'tahun' => ['nullable', 'integer', 'min:1990', 'max:2100'],
             'bulan' => ['nullable', 'integer', 'min:1', 'max:12'],
         ]);
         $mode = $data['mode'] ?? 'bulanan';
-        $tahun = (int) ($data['tahun'] ?? now()->year);
-        $bulan = (int) ($data['bulan'] ?? now()->month);
+        $tahun = (int) ($data['tahun'] ?? Fungsi::tanggalData()->year);
+        $bulan = (int) ($data['bulan'] ?? Fungsi::tanggalData()->month);
 
         $dari = $mode === 'tahunan' ? Carbon::create($tahun, 1, 1) : Carbon::create($tahun, $bulan, 1);
         $sampai = $mode === 'tahunan' ? $dari->copy()->endOfYear() : $dari->copy()->endOfMonth();

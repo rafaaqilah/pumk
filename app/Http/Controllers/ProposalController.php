@@ -123,7 +123,7 @@ class ProposalController extends Controller
         $wilayah = config('tjsl.wilayah');
 
         return $request->validate([
-            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'tanggal' => ['required', 'date', 'before_or_equal:today', Mitra::setelahPkbl()],
             'nama' => ['required', 'string', 'max:100'],
             'nama_usaha' => ['nullable', 'string', 'max:150'],
             'no_ktp' => ['nullable', 'digits_between:8,20'],
