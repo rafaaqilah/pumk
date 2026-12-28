@@ -252,7 +252,7 @@ class Mitra extends Model
         AND mitra.tglproposal <= mitra.tglkontrak AND DATEDIFF(mitra.tglkontrak, mitra.tglproposal) <= 1095 THEN mitra.tglproposal END";
 
     /** Data PKBL berakhir Juni 2024. */
-    private const AKHIR_PKBL = '2024-06-30';
+    public const AKHIR_PKBL = '2024-06-30';
 
     /** Status kontrak dibaca dari kolektibilitas, tdkbermasalah, dan angsuran. */
     public const SQL_STATUS = "CASE WHEN UPPER(TRIM(mitra.kolektibilitas)) = 'LUNAS' THEN 'Lunas'
@@ -435,6 +435,12 @@ class Mitra extends Model
     {
         return $query->when($provinsi, fn ($q, $v) => $q->whereIn('lokasiUsaha', Wilayah::lokasiProvinsi($v)))
             ->when($kabupaten, fn ($q, $v) => $q->where('lokasiUsaha', Wilayah::lokasi($v)));
+    }
+
+    /** Kontrak dari data PKBL (bukan dibuat di aplikasi ini). */
+    public function dataLama(): bool
+    {
+        return $this->tglkontrak !== null && $this->tglkontrak->toDateString() <= self::AKHIR_PKBL && $this->id_proposal === null;
     }
 
     /** Mitra lama PKBL yang proposalnya tidak tersimpan satu per satu. */

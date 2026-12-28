@@ -218,7 +218,9 @@ class Fungsi
      * saldo di tabel mitra; bila ada, dihitung dari riwayat setoran sampai tanggal itu.
      *
      * @param  iterable<int, Mitra>  $daftar
-     * @return array<int, array{pokok:int, jasa:int, lebih:int, disalurkan:bool}> kunci = id mitra
+     * "baru" = sudah ada transaksi yang diinput di aplikasi ini, jadi posisinya dihitung sistem (bukan angka PKBL).
+     *
+     * @return array<int, array{pokok:int, jasa:int, lebih:int, disalurkan:bool, baru:bool}> kunci = id mitra
      */
     public static function mutasiKontrak(string $tanggal, iterable $daftar): array
     {
@@ -231,18 +233,29 @@ class Fungsi
             ->where(fn ($q) => $q->whereNotNull('penyaluran.id_transaksi')->orWhere('penyaluran.keterangan', 'Data lama')) // penyaluran baru dihitung setelah dijurnal
             ->when($daftar->count() < 500, fn ($q) => $q->whereIn('penyaluran.id_mitra', $daftar->pluck('id')))->pluck('penyaluran.id', 'penyaluran.id_mitra');
         $nol = ['pokok' => 0, 'jasa' => 0, 'lebih' => 0];
+        $baru = self::transaksiBaru()->distinct()->pluck('nokontrak', 'nokontrak');
 
-        return $daftar->mapWithKeys(function (Mitra $k) use ($setelah, $sampai, $salur, $kosongDiMitra, $nol) {
+        return $daftar->mapWithKeys(function (Mitra $k) use ($setelah, $sampai, $salur, $kosongDiMitra, $nol, $baru) {
             $riwayat = isset($setelah[$k->no_kontrak]) || $kosongDiMitra($k);
 
             return [$k->id => ($riwayat ? ($sampai[$k->no_kontrak] ?? $nol) : [
                 'pokok' => self::sen($k->angpokok), 'jasa' => self::sen($k->angjasa), 'lebih' => self::sen($k->kelebihanAngsuran),
-            ]) + ['disalurkan' => isset($salur[$k->id])]];
+            ]) + ['disalurkan' => isset($salur[$k->id]), 'baru' => isset($baru[$k->nokontrak])]];
         })->all();
+    }
+
+    /** Transaksi kontrak yang diinput di aplikasi ini (input terakhir data PKBL: 3 Juli 2024). */
+    private static function transaksiBaru(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('jurnal')->whereNotNull('nokontrak')->where('jenis', '!=', 'Penyaluran')->where('tglUpdate', '>', '2024-07-31');
     }
 
     /**
      * Posisi satu kontrak pada tanggal tertentu (semua nilai dalam sen).
+     *
+     * Data lama PKBL (kontrak lama tanpa transaksi baru) mulai 30 Juni 2024 memakai kolektibilitas dan saldo dari tabel mitra
+     * apa adanya; tunggakan dan telat, yang tidak ada di PKBL, berhenti dihitung di tanggal itu. Yang dihitung sampai hari ini
+     * hanya kontrak yang dibuat atau dicicil di aplikasi ini.
      *
      * @param  array{pokok:int, jasa:int, lebih:int, disalurkan:bool}|null  $mutasi
      * @return array<string, mixed>
@@ -268,7 +281,8 @@ class Fungsi
         $bulanTunggak = 0;
         $telat = 0;
         $kumulatif = 0;
-        $hariIni = Carbon::parse($tanggal);
+        $dariPkbl = $disalurkan && ! ($mutasi['baru'] ?? false) && $tanggal >= Mitra::AKHIR_PKBL && $kontrak->dataLama();
+        $hariIni = Carbon::parse($dariPkbl ? Mitra::AKHIR_PKBL : $tanggal);
         $lunas = $disalurkan && $saldoPokok <= 0 && $saldoJasa <= 0;
 
         if ($disalurkan && ! $lunas) {
@@ -292,6 +306,20 @@ class Fungsi
             $lunas => 'Lunas',
             default => self::kolektibilitas($telat),
         };
+        $hitungan = ['angsuran_pokok' => $angsuranPokok, 'angsuran_jasa' => $angsuranJasa, 'angsuran_jumlah' => $dibayar];
+        $tunggakan = max(0, $kewajiban - $dibayar);
+
+        if ($dariPkbl) {
+            $jasa = self::sen($kontrak->pinjjasa);
+            [$angsuranPokok, $angsuranJasa] = [self::sen($kontrak->angpokok), self::sen($kontrak->angjasa)];
+            [$saldoPokok, $saldoJasa] = [self::sen($kontrak->saldopokok), self::sen($kontrak->saldojasa)];
+            $dibayar = $angsuranPokok + $angsuranJasa;
+            $kolektibilitas = ucwords(strtolower(trim((string) $kontrak->kolektibilitas)));
+            if ($kolektibilitas === 'Lunas') {
+                $lunas = true;
+                $kewajiban = $tunggakan = $bulanTunggak = $telat = 0;
+            }
+        }
 
         return [
             'pinjaman_pokok' => $pinjaman,
@@ -302,15 +330,18 @@ class Fungsi
             'angsuran_jumlah' => $dibayar,
             'saldo_pokok' => $saldoPokok,
             'saldo_jasa' => $saldoJasa,
-            'saldo_jumlah' => $saldoPokok + $saldoJasa,
+            'saldo_jumlah' => $dariPkbl ? self::sen($kontrak->saldojumlah) : $saldoPokok + $saldoJasa,
             'kewajiban' => $kewajiban,
-            'tunggakan' => max(0, $kewajiban - $dibayar),
+            'tunggakan' => $tunggakan,
             'bulan_tunggak' => $bulanTunggak,
             'telat' => $telat,
             'kolektibilitas' => $kolektibilitas,
             'lebih_bayar' => $mutasi['lebih'],
             'disalurkan' => $disalurkan,
             'lunas' => $lunas,
+            'dari_pkbl' => $dariPkbl,
+            'per_tanggal' => $hariIni->toDateString(),
+            'hitungan' => $hitungan, // angsuran menurut riwayat kartu dan jurnal
         ];
     }
 
@@ -324,9 +355,9 @@ class Fungsi
     {
         $kontrak = $kontrak->fresh($kontrak->getRelations() ? array_keys($kontrak->getRelations()) : []) ?? $kontrak;
         $posisi = self::posisi($kontrak, $tanggal);
-        $hariIni = Carbon::parse($tanggal);
+        $hariIni = Carbon::parse($posisi['per_tanggal']);
 
-        $sisaBayar = $posisi['angsuran_jumlah'];
+        $sisaBayar = $posisi['hitungan']['angsuran_jumlah'];
         $berikutnya = null;
         $lunasKe = 0;
         $jadwal = [];
@@ -336,6 +367,7 @@ class Fungsi
             $sisaBayar -= $terbayar;
             $status = match (true) {
                 $terbayar >= $tagihan => 'Lunas',
+                $posisi['dari_pkbl'] && $a['jatuh_tempo']->gte($hariIni) && $a['jatuh_tempo']->lt(Carbon::parse($tanggal)) => 'Tidak tercatat',
                 $a['jatuh_tempo']->lt($hariIni) => $terbayar > 0 ? 'Sebagian' : 'Tertunggak',
                 $berikutnya === null => 'Jatuh tempo berikutnya',
                 default => 'Belum jatuh tempo',
@@ -349,7 +381,7 @@ class Fungsi
             $jadwal[] = $a + ['terbayar' => $terbayar, 'status' => $posisi['disalurkan'] ? $status : 'Belum disalurkan'];
         }
 
-        $riwayat = self::riwayatKontrak($kontrak, $tanggal, $posisi);
+        $riwayat = self::riwayatKontrak($kontrak, $tanggal, array_merge($posisi, $posisi['hitungan']));
 
         $pinjaman = self::sen($kontrak->pinjpokok);
 
@@ -361,7 +393,7 @@ class Fungsi
             'berikutnya' => $berikutnya,
             'lunas_ke' => $lunasKe,
             'persen_lunas' => $pinjaman > 0 ? (int) floor($posisi['angsuran_pokok'] / $pinjaman * 100) : 0,
-            'jatuh_tempo_akhir' => Carbon::parse($kontrak->startcicil)->addMonthsNoOverflow(max(0, $kontrak->lama_pinjam - 1)),
+            'jatuh_tempo_akhir' => self::jatuhTempoAkhir($kontrak),
         ];
     }
 
@@ -664,7 +696,13 @@ class Fungsi
 
             return;
         }
-        Angsuran::query()->where('nobukti', $jurnal->nobukti)->where('id_peminjam', $id)->delete();
+        $kartu = Angsuran::query()->where('nobukti', $jurnal->nobukti)->where('id_peminjam', $id);
+        // Cicilan baru satu-satunya dibatalkan: kolektibilitas PKBL sebelum cicilan itu dikembalikan
+        if ($m->dataLama() && ! self::transaksiBaru()->where('nokontrak', $m->nokontrak)->where('id_transaksi', '!=', $jurnal->id_opex)->exists()
+            && ($asal = $kartu->clone()->value('kolektibilitaskartu'))) {
+            $m->kolektibilitas = $asal;
+        }
+        $kartu->delete();
         if ($m->tglcicilanterakhir?->equalTo($tanggal)) {
             $m->tglcicilanterakhir = max(
                 Angsuran::query()->where('id_peminjam', $id)->where('tgl', '<=', self::BATAS_KARTU)->max('tgl'),
@@ -889,9 +927,12 @@ class Fungsi
         return $hasil;
     }
 
-    /** Tanggal jatuh tempo kontrak = jatuh tempo angsuran terakhir pada jadwal. */
+    /** Tanggal jatuh tempo kontrak: data lama dari kolom PKBL, kontrak baru = jatuh tempo angsuran terakhir pada jadwal. */
     public static function jatuhTempoAkhir(Mitra $kontrak): ?\Illuminate\Support\Carbon
     {
+        if ($kontrak->dataLama()) {
+            return $kontrak->tgljatuhtempo ? \Illuminate\Support\Carbon::parse($kontrak->tgljatuhtempo->toDateString()) : null;
+        }
         $jadwal = self::jadwal($kontrak);
 
         return $jadwal ? end($jadwal)['jatuh_tempo']->copy() : null;
@@ -919,7 +960,7 @@ class Fungsi
             return null;
         }
 
-        return \Illuminate\Support\Carbon::parse($tanggal)->startOfDay()->subDays($posisi['telat'])->addDays($batasLancar + 1);
+        return \Illuminate\Support\Carbon::parse($posisi['per_tanggal'] ?? $tanggal)->startOfDay()->subDays($posisi['telat'])->addDays($batasLancar + 1);
     }
 
     /**
@@ -933,7 +974,7 @@ class Fungsi
             return $kontrak->status;
         }
         $posisi = self::posisi($kontrak, now()->toDateString());
-        if ($posisi['disalurkan']) {
+        if ($posisi['disalurkan'] && ! $posisi['dari_pkbl']) { // kolektibilitas PKBL tidak ditimpa
             $kontrak->kolektibilitas = $kontrak->subSektor = $posisi['lunas'] ? 'LUNAS' : $posisi['kolektibilitas'];
             $kontrak->save();
         }

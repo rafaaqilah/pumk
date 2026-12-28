@@ -26,6 +26,7 @@
         if ($a['status'] === 'Lunas') return ['Lunas', 'pm-pil-hijau'];
         if (in_array((int) $a['ke'], $menungguKe, true)) return ['Menunggu Verifikasi', 'pm-pil-biru'];
         if (in_array($a['status'], ['Tertunggak', 'Sebagian'], true)) return ['Terlambat', 'pm-pil-merah'];
+        if ($a['status'] === 'Tidak tercatat') return ['Tidak Tercatat', 'pm-pil-abu'];
         return ['Belum Jatuh Tempo', 'pm-pil-abu'];
     };
 

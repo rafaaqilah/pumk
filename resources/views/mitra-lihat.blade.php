@@ -15,6 +15,7 @@
         ['Alamat rumah', $m->alamat_rumah ?: '–'],
         ['Alamat usaha', $m->alamat_usaha ?: '–'],
     ];
+    $ket = $posisi['dari_pkbl'] ? ' (PKBL, Juni 2024)' : '';
     $pinjaman = [
         ['Tanggal kontrak', Fungsi::tanggal($m->tglkontrak)],
         ['Tanggal realisasi', $realisasi ? Fungsi::tanggal($realisasi) : ($m->penyaluran ? 'Tidak tercatat' : 'Belum disalurkan')],
@@ -25,10 +26,10 @@
         ['Besaran cicilan per bulan', Fungsi::rupiah($m->cicilanperbln)],
         ['Lama pinjaman', $m->lama_pinjam.' bulan'],
         ['Status kontrak', $m->status],
-        ['Kolektibilitas', $posisi['kolektibilitas']],
-        ['Sisa piutang', Fungsi::rupiah($posisi['saldo_jumlah'])],
-        ['Tunggakan', $posisi['tunggakan'] > 0 ? Fungsi::rupiah($posisi['tunggakan']).' ('.$posisi['telat'].' hari)' : 'Tidak ada'],
-        ['Tanggal mutasi bermasalah', $bermasalah ? Fungsi::tanggal($bermasalah) : 'Tidak bermasalah'],
+        ['Kolektibilitas', $posisi['kolektibilitas'].$ket],
+        ['Sisa piutang', Fungsi::rupiah($posisi['saldo_jumlah']).$ket],
+        ['Tunggakan', $posisi['tunggakan'] > 0 ? Fungsi::rupiah($posisi['tunggakan']).' ('.$posisi['telat'].' hari'.($posisi['dari_pkbl'] ? ', dihitung s.d. 30 Jun 2024' : '').')' : 'Tidak ada'],
+        ['Tanggal mutasi bermasalah', $bermasalah ? Fungsi::tanggal($bermasalah) : (in_array($posisi['kolektibilitas'], ['Lancar', 'Lunas', 'Belum Disalurkan'], true) ? 'Tidak bermasalah' : 'Tidak tercatat')],
         ['Akun Portal Mitra', $m->pengguna ? ($m->pengguna->aktif ? 'Aktif' : 'Nonaktif') : 'Belum ada akun'],
     ];
 @endphp

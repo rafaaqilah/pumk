@@ -117,11 +117,11 @@ class KolektibilitasController extends Controller
 
         // Riwayat pembayaran (jurnal yang mengurangi pokok/jasa), dengan jumlah kumulatif
         $pembayaran = $kartu['riwayat']->filter(fn ($r) => $r['jurnal']->tanggal && $r['bayar_pokok'] + $r['bayar_jasa'] + $r['lebih'] > 0)->values();
-        $hariIni = \Illuminate\Support\Carbon::parse($tanggal);
+        $hariIni = \Illuminate\Support\Carbon::parse($kartu['posisi']['per_tanggal']);
 
         // Pembayaran yang tidak punya tanggal di sistem (jasa dibayar di muka / saldo awal data lama)
         $tercatat = $pembayaran->sum(fn ($r) => $r['bayar_pokok'] + $r['bayar_jasa']);
-        $awal = max(0, $kartu['posisi']['angsuran_jumlah'] - $tercatat);
+        $awal = max(0, $kartu['posisi']['hitungan']['angsuran_jumlah'] - $tercatat);
         $titik = $awal > 0 ? [[null, $awal]] : [];
         $kumulatif = $awal;
         foreach ($pembayaran as $r) {

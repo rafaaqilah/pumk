@@ -37,7 +37,7 @@
                     $baris('Tanggal kontrak', Fungsi::tanggal($k->tglkontrak)),
                     $baris('Tanggal realisasi', $realisasi ? Fungsi::tanggal($realisasi).($k->tanggal_realisasi ? ' (diubah manual)' : ' (otomatis dari penyaluran)') : ($k->penyaluran ? 'Tidak tercatat' : 'Belum disalurkan')),
                     $baris('Mulai cicil', Fungsi::tanggal($k->startcicil)),
-                    $baris('Tanggal jatuh tempo', Fungsi::tanggal($jatuhTempo).' (angsuran ke-'.$k->lama_pinjam.')'),
+                    $baris('Tanggal jatuh tempo', Fungsi::tanggal($jatuhTempo).($k->dataLama() ? '' : ' (angsuran ke-'.$k->lama_pinjam.')')),
                     $baris('Lama pinjaman', $k->lama_pinjam.' bulan'),
                     $baris('Jasa', rtrim(rtrim(number_format((float) $k->jasa, 2, ',', ''), '0'), ',').'% efektif per tahun'),
                     $baris('No. BRIVA', $k->VA ?: '–'),
@@ -48,7 +48,7 @@
             </dl>
         </x-kartu>
 
-        <x-kartu judul="Kolektibilitas & mutasi bermasalah" keterangan="Dihitung otomatis dari pembayaran cicilan per {{ Fungsi::tanggal(now()) }}">
+        <x-kartu judul="Kolektibilitas & mutasi bermasalah" :keterangan="$posisi['dari_pkbl'] ? 'Data PKBL sampai Juni 2024. Telat dan tunggakan dihitung sampai 30 Juni 2024.' : 'Dihitung otomatis dari pembayaran cicilan per '.Fungsi::tanggal(now())">
             <div class="flex flex-wrap items-center gap-3">
                 <span class="rounded-full px-3 py-1.5 text-sm font-bold" style="color: {{ $warnaKol[$posisi['kolektibilitas']] ?? '#1B2A6B' }}; box-shadow: inset 0 0 0 1.5px currentColor">{{ $posisi['kolektibilitas'] }}</span>
                 @if ($posisi['telat'] > 0)<span class="text-sm text-slate-600">Tunggakan tertua telat {{ $posisi['telat'] }} hari</span>@endif
@@ -56,7 +56,7 @@
             <dl class="mt-5 grid text-sm sm:grid-cols-2" style="column-gap: 1.5rem; row-gap: .75rem">
                 <div>
                     <dt class="text-xs text-slate-500">Tanggal mutasi bermasalah</dt>
-                    <dd class="font-semibold" style="color: {{ $bermasalah ? '#BE123C' : '#047857' }}">{{ $bermasalah ? Fungsi::tanggal($bermasalah) : 'Tidak bermasalah' }}</dd>
+                    <dd class="font-semibold" style="color: {{ $bermasalah ? '#BE123C' : '#047857' }}">{{ $bermasalah ? Fungsi::tanggal($bermasalah) : (in_array($posisi['kolektibilitas'], ['Lancar', 'Lunas', 'Belum Disalurkan'], true) ? 'Tidak bermasalah' : 'Tidak tercatat') }}</dd>
                     <dd class="text-xs text-slate-500">Mulai Kurang Lancar (telat &gt; {{ config('tjsl.kolektibilitas.Lancar.sampai_hari') }} hari) sampai Macet</dd>
                 </div>
                 <div><dt class="text-xs text-slate-500">Sudah dibayar</dt><dd class="font-medium tabular-nums text-slate-800">{{ Fungsi::rupiah($posisi['angsuran_jumlah']) }}</dd></div>

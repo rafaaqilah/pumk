@@ -3,14 +3,14 @@
     use Illuminate\Support\Carbon;
     $k = $kontrak;
     $p = $posisi;
-    $hariIni = Carbon::parse($tanggal);
+    $hariIni = \Illuminate\Support\Carbon::parse($posisi['per_tanggal']); // data lama PKBL berhenti di 30 Juni 2024
     $warnaTeks = ['Lancar' => '#047857', 'Kurang Lancar' => '#B45309', 'Diragukan' => '#C2410C', 'Macet' => '#B91C1C', 'Lunas' => '#6D28D9', 'Belum Disalurkan' => '#475569'];
     $warnaK = $warnaTeks[$p['kolektibilitas']] ?? '#1B2A6B';
     $warnaStatus = ['Lunas' => '#6D28D9', 'Sebagian' => '#B45309', 'Tertunggak' => '#B91C1C', 'Jatuh tempo berikutnya' => '#1D4ED8'];
 
     $tertunggak = $jadwalBayar->filter(fn ($a) => $a['status'] !== 'Lunas' && $a['jatuh_tempo']->lt($hariIni));
     $tertua = $tertunggak->first();
-    $berikutnya = $jadwalBayar->first(fn ($a) => $a['status'] !== 'Lunas' && $a['jatuh_tempo']->gte($hariIni));
+    $berikutnya = $jadwalBayar->first(fn ($a) => $a['status'] !== 'Lunas' && ! in_array($a['status'], ['Lunas', 'Tidak tercatat'], true) && $a['jatuh_tempo']->gte($hariIni));
     $telatTerlama = $jadwalBayar->max('telat_hari') ?? 0;
 @endphp
 <x-layouts.app :judul="'Kolektibilitas '.$k->no_kontrak" :subjudul="$k->nama_peminjam.' · posisi per '.Fungsi::tanggal($tanggal, 'd F Y')">
@@ -70,7 +70,7 @@
                     ['Belum dibayar (tertunggak)', $perilaku['tertunggak'].' angsuran', $perilaku['tertunggak'] ? '#B91C1C' : null],
                     ['Total sudah dibayar', Fungsi::rupiah($p['angsuran_jumlah']), null],
                     ['Pembayaran terakhir', Fungsi::tanggal($pembayaran->last(fn ($r) => $r['jurnal']->tanggal)['jurnal']->tanggal ?? null), null],
-                    ['Tanggal mutasi bermasalah', $bermasalah ? Fungsi::tanggal($bermasalah) : 'Tidak bermasalah', $bermasalah ? '#B91C1C' : null],
+                    ['Tanggal mutasi bermasalah', $bermasalah ? Fungsi::tanggal($bermasalah) : (in_array($posisi['kolektibilitas'], ['Lancar', 'Lunas', 'Belum Disalurkan'], true) ? 'Tidak bermasalah' : 'Tidak tercatat'), $bermasalah ? '#B91C1C' : null],
                 ]) as [$lbl, $isi, $warna])
                     <div class="flex justify-between gap-4 border-b border-slate-100 py-2"><dt class="text-slate-500">{{ $lbl }}</dt><dd class="text-right font-medium" style="color: {{ $warna ?? '#1E293B' }}">{{ $isi }}</dd></div>
                 @endforeach
@@ -78,7 +78,7 @@
 
             <div class="mt-4 rounded-xl px-4 py-3 text-sm" style="background:#F4F6FA; box-shadow: inset 0 0 0 1px #E2E8F0">
                 @if ($p['tunggakan'] > 0)
-                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Harus dibayar sekarang</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $p['dari_pkbl'] ? 'Tunggakan per 30 Juni 2024 (data lama)' : 'Harus dibayar sekarang' }}</p>
                     <p class="mt-1 text-lg font-bold tabular-nums" style="color:#B91C1C">{{ Fungsi::rupiah($p['tunggakan']) }}</p>
                     <p class="text-xs text-slate-600">Tunggakan {{ $tertunggak->count() }} angsuran, mulai angsuran ke-{{ $tertua['ke'] }} ({{ Fungsi::tanggal($tertua['jatuh_tempo']) }}).</p>
                     @if ($berikutnya)<p class="mt-1 text-xs text-slate-600">Angsuran berikutnya: ke-{{ $berikutnya['ke'] }}, {{ Fungsi::tanggal($berikutnya['jatuh_tempo']) }}, {{ Fungsi::rupiah($berikutnya['pokok'] + $berikutnya['jasa'] - $berikutnya['terbayar']) }}.</p>@endif
