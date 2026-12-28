@@ -296,7 +296,7 @@ class DataPkbl
     public static function piutang(int $tahun, int $bulan): \Illuminate\Support\Collection
     {
         $akhiran = self::BULAN[$bulan - 1].substr((string) $tahun, -2);
-        $mitra = DB::table('kontrak')->get(['no_kontrak', 'nama_mitra', 'kabupaten', 'sektor'])->keyBy('no_kontrak');
+        $mitra = \App\Models\Mitra::query()->get(['id', 'nokontrak', 'nama_peminjam', 'lokasiUsaha', 'sektorUsaha'])->keyBy('no_kontrak');
         $hasil = collect();
         foreach (['Tidak Bermasalah' => 'piutangtdkbermasalah', 'Bermasalah' => 'piutangbermasalah'] as $kelompok => $tabel) {
             if (! self::ada($tabel.$akhiran)) {

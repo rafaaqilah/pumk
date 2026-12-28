@@ -5,6 +5,8 @@
     $bulanOpsi = collect(range(1, 12))->mapWithKeys(fn ($b) => [$b => F::tanggal(\Illuminate\Support\Carbon::create(2000, $b, 1), 'F')])->all();
 @endphp
 <x-layouts.app :judul="$judul" :subjudul="'Periode '.$judulPeriode.' · dihitung langsung dari jurnal'">
+    <x-sumber-laporan sumber="sistem" :rute="$rute" :sistem="['periode' => $periode, 'tahun' => $tahun, 'nomor' => $nomor]"
+                      :lama="$tahun >= 2022 && $tahun <= 2024 ? ['tahun' => $tahun, 'bulan' => (int) substr($sampai, 5, 2)] : []" />
     {{-- Pilihan periode --}}
     <x-kartu class="mb-6 print:hidden" rapat>
         <form method="GET" action="{{ route($rute) }}" data-tanpa-otomatis class="flex flex-wrap items-end gap-3 px-6 py-4" x-data="{ periode: '{{ $periode }}' }">

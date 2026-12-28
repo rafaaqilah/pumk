@@ -1799,6 +1799,7 @@ class Fungsi
             ['Kinerja', 'laporan.kinerja', 'target'],
             ['CALK', 'laporan.calk', 'dokumen'],
             ['Laporan Kolektibilitas', 'laporan.kolektibilitas', 'grafik'],
+            ['Piutang Bermasalah', 'piutang-bermasalah', 'daftar'],
             ['Kartu Piutang', 'kartu-piutang', 'kartu'],
         ];
 

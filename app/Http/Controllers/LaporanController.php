@@ -66,6 +66,10 @@ class LaporanController extends Controller
 
     private function tampilkan(Request $request, string $jenis): View|\Symfony\Component\HttpFoundation\StreamedResponse
     {
+        if ($request->query('sumber') === 'pkbl') {
+            return app(ArsipLaporanController::class)->tampil($request, $jenis === 'kolektibilitas' ? 'aging' : $jenis);
+        }
+
         $data = $request->validate([
             'periode' => ['nullable', Rule::in(['bulan', 'triwulan'])],
             'tahun' => ['nullable', 'integer', 'min:2000', 'max:2100'],

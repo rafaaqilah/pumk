@@ -11,8 +11,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Menu Arsip Laporan: laporan versi lama dari tabel asli database pkbl (2022 s.d. Juni 2024),
- * memakai template laporan yang sama dengan menu Laporan. Hanya menampilkan, tidak mengubah data.
+ * Laporan lama dari tabel asli database pkbl (2022 s.d. Juni 2024). Dibuka lewat pilihan "Data lama PKBL"
+ * di menu laporan masing-masing (?sumber=pkbl) dan menu Piutang Bermasalah. Hanya menampilkan, tidak mengubah data.
  */
 class ArsipLaporanController extends Controller
 {
@@ -28,20 +28,40 @@ class ArsipLaporanController extends Controller
         'proposal' => 'Rekap Proposal',
     ];
 
-    public function index(Request $request): View|\Symfony\Component\HttpFoundation\StreamedResponse
+    /** Menu tempat tiap laporan lama ditampilkan. */
+    public const RUTE = [
+        'posisi' => 'laporan.posisi', 'aktivitas' => 'laporan.aktivitas', 'arus-kas' => 'laporan.arus-kas', 'kinerja' => 'laporan.kinerja',
+        'calk' => 'laporan.calk', 'neraca-saldo' => 'neraca-saldo', 'aging' => 'laporan.kolektibilitas', 'piutang' => 'piutang-bermasalah',
+    ];
+
+    public function piutang(Request $request): View|\Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        return $this->tampil($request, 'piutang');
+    }
+
+    public function tampil(Request $request, string $jenis): View|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         $data = $request->validate([
-            'jenis' => ['nullable', Rule::in(array_keys(self::JENIS))],
             'tahun' => ['nullable', 'integer', 'between:2022,2024'],
             'bulan' => ['nullable', 'integer', 'between:1,12'],
+            'periode' => ['nullable', 'date_format:Y-m'],
             'cari' => ['nullable', 'string', 'max:100'],
-            'kelompok' => ['nullable', Rule::in(['Bermasalah', 'Tidak Bermasalah'])],
+            'kelompok' => ['nullable', Rule::in(['Bermasalah', 'Tidak Bermasalah', 'Semua'])],
         ]);
-        $jenis = $data['jenis'] ?? 'posisi';
+        $data['kelompok'] ??= 'Bermasalah'; // menu Piutang Bermasalah
         $perBulan = ! in_array($jenis, ['aging', 'proposal'], true);
         $tersedia = $perBulan ? DataPkbl::periodeTersedia($jenis) : [];
 
-        // Tanpa pilihan periode: buka bulan terakhir yang datanya tersedia
+        if ($data['periode'] ?? null) {
+            [$data['tahun'], $data['bulan']] = array_map('intval', explode('-', $data['periode']));
+        }
+        // Tanpa pilihan periode, atau periodenya tidak ada di data lama: buka bulan terakhir yang datanya tersedia
+        if ($perBulan && ! in_array((int) ($data['bulan'] ?? 0), $tersedia[(int) ($data['tahun'] ?? 0)] ?? [], true)) {
+            unset($data['bulan']);
+            if (! isset($tersedia[(int) ($data['tahun'] ?? 0)])) {
+                unset($data['tahun']);
+            }
+        }
         $tahunAkhir = $tersedia ? max(array_keys($tersedia)) : 2023;
         $tahun = (int) ($data['tahun'] ?? $tahunAkhir);
         $bulan = (int) ($data['bulan'] ?? (isset($tersedia[$tahun]) ? max($tersedia[$tahun]) : 12));
@@ -73,7 +93,7 @@ class ArsipLaporanController extends Controller
         return view('arsip-laporan', $isi + [
             'jenis' => $jenis, 'judul' => self::JENIS[$jenis], 'tahun' => $tahun, 'bulan' => $bulan, 'sampai' => $sampai,
             'judulPeriode' => $judulPeriode, 'perBulan' => $perBulan, 'tersedia' => $tersedia, 'adaData' => $adaData,
-            'rekap' => $rekap, 'cari' => $data['cari'] ?? null, 'kelompok' => $data['kelompok'] ?? null,
+            'rekap' => $rekap, 'cari' => $data['cari'] ?? null, 'kelompok' => $data['kelompok'], 'rute' => self::RUTE[$jenis],
         ]);
     }
 
@@ -94,7 +114,7 @@ class ArsipLaporanController extends Controller
             'proposal' => ['baris' => DataPkbl::rekapProposal(), 'kolom' => ['Lokasi', 'Proposal baru', 'Proposal lanjutan', 'Survei', 'Monitoring', 'Penagihan']],
             'kinerja' => ['kinerja' => DataPkbl::kinerja($tahun, $bulan)],
             'piutang' => ['piutang' => DataPkbl::piutang($tahun, $bulan)
-                ->when($data['kelompok'] ?? null, fn ($c, $v) => $c->where('kelompok', $v))
+                ->when($data['kelompok'] === 'Semua' ? null : $data['kelompok'], fn ($c, $v) => $c->where('kelompok', $v))
                 ->when(trim($data['cari'] ?? '') ?: null, fn ($c, $v) => $c->filter(fn ($b) => str_contains(mb_strtolower($b['no'].' '.$b['nama']), mb_strtolower($v))))
                 ->values()],
         };
@@ -124,8 +144,8 @@ class ArsipLaporanController extends Controller
             $baris = array_map(fn ($b) => ['sel' => [$b['nama'], ...array_map($rp, $b['nilai'])], 'gaya' => $gaya[$b['gaya']] ?? null], $isi['baris']);
         }
 
-        return Fungsi::excel('Arsip '.$judul.' '.$periode, [[
-            'nama' => 'Arsip', 'judul' => [mb_strtoupper($judul), 'Periode '.$periode.' (arsip data lama)'], 'kolom' => $kolom, 'baris' => $baris,
+        return Fungsi::excel('Data lama PKBL '.$judul.' '.$periode, [[
+            'nama' => 'Data lama PKBL', 'judul' => [mb_strtoupper($judul), 'Periode '.$periode.' (data lama PKBL)'], 'kolom' => $kolom, 'baris' => $baris,
         ]]);
     }
 }

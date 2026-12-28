@@ -84,6 +84,7 @@ Route::middleware("akses:{$ops},{$akt},{$mgr}")->group(function () {
     Route::get('/kartu-piutang', [KartuPiutangController::class, 'index'])->name('kartu-piutang');
     Route::get('/tagihan/bukti/{bukti}', [TagihanController::class, 'lihatBukti'])->whereNumber('bukti')->name('tagihan.bukti.lihat');
     Route::get('/buku-besar', [BukuBesarController::class, 'index'])->name('buku-besar');
+    Route::get('/piutang-bermasalah', [\App\Http\Controllers\ArsipLaporanController::class, 'piutang'])->name('piutang-bermasalah');
     Route::get('/neraca-saldo', [NeracaSaldoController::class, 'index'])->name('neraca-saldo');
     Route::get('/rekap-penerimaan', [RekapPenerimaanController::class, 'index'])->name('rekap-penerimaan');
 

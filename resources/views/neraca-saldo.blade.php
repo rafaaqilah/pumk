@@ -15,6 +15,8 @@
     $susunan = ['awal_debet', 'awal_kredit', null, 'debet', 'kredit', null, 'akhir_debet', 'akhir_kredit'];
 @endphp
 <x-layouts.app judul="Neraca Saldo" :subjudul="'Periode '.$judulPeriode.' · saldo awal + mutasi = saldo akhir'">
+    @php [$thn, $bln] = array_map('intval', explode('-', $periode)); @endphp
+    <x-sumber-laporan sumber="sistem" rute="neraca-saldo" :sistem="['periode' => $periode]" :lama="$thn >= 2022 && $thn <= 2024 ? ['tahun' => $thn, 'bulan' => $bln] : []" />
     <x-kartu rapat>
         <div class="flex flex-wrap items-end justify-between gap-3 px-6 py-4 print:hidden">
             <form method="GET" class="flex flex-wrap items-end gap-3">

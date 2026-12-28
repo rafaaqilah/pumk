@@ -14,6 +14,10 @@ class NeracaSaldoController extends Controller
 {
     public function index(Request $request): View|\Symfony\Component\HttpFoundation\StreamedResponse
     {
+        if ($request->query('sumber') === 'pkbl') {
+            return app(ArsipLaporanController::class)->tampil($request, 'neraca-saldo');
+        }
+
         $periode = $request->validate(['periode' => ['nullable', 'date_format:Y-m']])['periode'] ?? now()->format('Y-m');
         $dari = Carbon::parse($periode.'-01')->toDateString();
         $sampai = Carbon::parse($periode.'-01')->endOfMonth()->toDateString();
