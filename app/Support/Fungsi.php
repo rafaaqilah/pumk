@@ -1820,7 +1820,7 @@ class Fungsi
     }
 
     /**
-     * Menu sidebar menurut peran. Kelompok: Utama, Master Data, Transaksi, Kritik & Saran, Laporan.
+     * Menu sidebar menurut peran. Kelompok: Utama, Master Data, Transaksi, Laporan, Akun Mitra Binaan, Kritik & Saran.
      *
      * @return array<string, array<int, array{0:string, 1:string, 2:string}>>  judul => [label, route, ikon]
      */
@@ -1856,20 +1856,20 @@ class Fungsi
         $menu = ['Utama' => [['Dashboard', 'dashboard', 'beranda']]];
 
         if ($adm) {
-            $menu['Master Data'] = [['Pengguna Tim TJSL', 'pengguna', 'pengguna'], ['Akun Mitra Binaan', 'akun-mitra', 'kunci']];
+            $menu['Master Data'] = [['Pengguna Tim TJSL', 'pengguna', 'pengguna']];
+            $menu['Akun Mitra Binaan'] = [['Akun Mitra Binaan', 'akun-mitra', 'kunci']];
             $menu['Kritik & Saran'] = [['Kritik & Saran', 'kritik-saran', 'pesan']];
 
             return $menu;
         }
 
-        // Urutan mengikuti alur proses bisnis: Proposal → Survei → Kontrak → Jaminan → Mitra Binaan → Akun Mitra → COA
+        // Urutan mengikuti alur proses bisnis: Proposal → Survei → Kontrak → Jaminan → Mitra Binaan → COA
         $menu['Master Data'] = array_values(array_filter([
             ['Proposal', 'proposal', 'dokumen'],
             ['Survei', 'survei', 'survei'],
             ['Kontrak', 'kontrak', 'kontrak'],
             ['Jaminan', 'jaminan', 'kunci'],
             ['Mitra Binaan', 'mitra', 'pengguna'],
-            ['Akun Mitra Binaan', 'akun-mitra', 'kunci'],
             ['Daftar Akun (COA)', 'akun', 'daftar'],
         ]));
 
@@ -1886,7 +1886,8 @@ class Fungsi
 
         $menu['Laporan'] = $laporan;
 
-        // Kritik & Saran selalu paling bawah, tepat di bawah kelompok Laporan
+        // Paling bawah: Akun Mitra Binaan, lalu Kritik & Saran
+        $menu['Akun Mitra Binaan'] = [['Akun Mitra Binaan', 'akun-mitra', 'kunci']];
         $menu['Kritik & Saran'] = [['Kritik & Saran', 'kritik-saran', 'pesan']];
 
         return $menu;

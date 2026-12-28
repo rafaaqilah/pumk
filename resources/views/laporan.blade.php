@@ -67,6 +67,9 @@
             <section class="halaman-laporan"><x-laporan.kepala judul="Catatan atas Laporan Keuangan" :sampai="$sampai" /><x-laporan.calk :data="$calk" /></section>
         @endisset
         @isset($kolektibilitas)
+            @if ($sampai > \App\Models\Mitra::AKHIR_PKBL)
+                <p class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">Data lama PKBL berhenti di 30 Juni 2024. Untuk kontrak lama, angka di bawah masih kondisi tanggal itu dan belum termasuk cicilan setelahnya yang belum dimasukkan.</p>
+            @endif
             <section class="halaman-laporan"><x-laporan.kolektibilitas :data="$kolektibilitas" :sampai="$sampai" /></section>
         @endisset
         <p class="text-xs text-slate-500 print:hidden">Gunakan tombol Cetak lalu pilih "Simpan sebagai PDF" untuk membuat berkas PDF.</p>

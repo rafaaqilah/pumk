@@ -34,7 +34,7 @@
 
         <nav class="flex-1 space-y-1 overflow-y-auto px-4 py-5" aria-label="Menu utama">
             @php
-                $ikonKelompok = ['Master Data' => 'daftar', 'Transaksi' => 'uang', 'Laporan' => 'rekap', 'Kritik & Saran' => 'pesan', 'Utama' => 'beranda'];
+                $ikonKelompok = ['Master Data' => 'daftar', 'Transaksi' => 'uang', 'Laporan' => 'rekap', 'Akun Mitra Binaan' => 'kunci', 'Kritik & Saran' => 'pesan', 'Utama' => 'beranda'];
                 $tautan = fn (bool $aktif) => 'group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition '
                     .($aktif ? 'bg-kertas text-navy-800 shadow-sm' : 'text-navy-100 hover:bg-white/10 hover:text-white');
             @endphp

@@ -278,7 +278,8 @@ class LaporanController extends Controller
     /** Tabel Tingkat Pengembalian Pinjaman: kolektibilitas -> sektor -> kontrak. */
     private function tabelKolektibilitas(string $sampai, array $filter): array
     {
-        $daftar = Fungsi::daftarPosisi($sampai, $filter)->filter(fn ($b) => $b['posisi']['disalurkan'] && ! $b['posisi']['lunas']);
+        // Tahun laporan bukan saringan tahun kontrak: hanya provinsi dan sektor yang menyaring mitra
+        $daftar = Fungsi::daftarPosisi($sampai, array_intersect_key($filter, ['provinsi' => 1, 'sektor' => 1]))->filter(fn ($b) => $b['posisi']['disalurkan'] && ! $b['posisi']['lunas']);
 
         return [
             'kelompok' => collect(array_keys(config('tjsl.kolektibilitas')))
