@@ -34,4 +34,4 @@
         <tr class="baris-total"><td>KENAIKAN (PENURUNAN) NETO DALAM KAS/SETARA KAS</td>{!! $sel(fn ($x) => $x['kenaikan']) !!}</tr>
     </tbody>
 </table>
-<p class="mt-2 text-xs {{ $data['cocok'] ? 'text-emerald-700' : 'text-inti-700' }} print:hidden">{{ $data['cocok'] ? 'Cek: kas awal + kenaikan = kas akhir (sesuai buku besar).' : 'Kas akhir tidak cocok dengan buku besar.' }}</p>
+<p class="mt-2 text-xs {{ $data['cocok'] ? 'text-emerald-700' : 'text-inti-700' }} print:hidden">{{ $data['cocok'] ? 'Cek: kas awal + kenaikan = kas akhir (sesuai buku besar).' : 'Selisih '.\App\Support\Fungsi::rupiah($data['selisih']).' dengan buku besar: ada jurnal yang debet dan kreditnya tidak sama (data lama).' }}</p>

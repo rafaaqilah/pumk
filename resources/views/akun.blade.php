@@ -1,13 +1,13 @@
 @php $akt = auth()->user()->punyaPeran('Staf Akuntansi', 'Staf Operasional'); @endphp
-<x-layouts.app judul="Daftar Akun (COA)" subjudul="Bagan akun · kode masih ILUSTRASI">
+<x-layouts.app judul="Daftar Akun (COA)" subjudul="Bagan akun dari database PKBL">
     @if (($halaman ?? 'daftar') === 'form' && $akt)
         <div class="mb-6"><x-tombol :href="route('akun')" varian="sekunder" ikon="kembali">Kembali ke daftar akun</x-tombol></div>
-        <x-kartu :judul="$ubah ? 'Ubah akun '.$ubah->kode : 'Input akun baru'" class="mb-6">
+        <x-kartu :judul="$ubah ? 'Ubah akun '.$ubah->korek : 'Input akun baru'" class="mb-6">
             <form method="POST" action="{{ route('akun.simpan') }}" class="grid gap-4 md:grid-cols-3 xl:grid-cols-6"
                   data-judul="{{ $ubah ? 'Simpan perubahan akun?' : 'Tambah akun baru?' }}" data-konfirmasi="Pastikan kode, nama, golongan, dan saldo normal sudah benar. Akun dipakai di jurnal dan laporan keuangan.">
                 @csrf
                 <input type="hidden" name="mode" value="{{ $ubah ? 'ubah' : 'tambah' }}">
-                <x-field name="kode" label="Kode" wajib :value="$ubah?->kode" :readonly="(bool) $ubah" />
+                <x-field name="kode" label="Kode" wajib :value="$ubah?->korek" :readonly="(bool) $ubah" />
                 <x-field name="nama" label="Nama akun" wajib :value="$ubah?->nama" class="md:col-span-2" />
                 <x-field name="golongan" label="Golongan" jenis="select" wajib :value="$ubah?->golongan" :opsi="array_combine(\App\Models\Akun::GOLONGAN, \App\Models\Akun::GOLONGAN)" />
                 <x-field name="posisi" label="Saldo normal" jenis="select" wajib :kosong="false" :value="$ubah?->posisi" :opsi="['D' => 'Debet', 'K' => 'Kredit']" />
@@ -30,7 +30,7 @@
                     <tr class="bg-slate-50/70"><td colspan="5" class="text-xs font-semibold uppercase tracking-wide text-navy-700">{{ $golongan }}</td></tr>
                     @foreach ($daftar as $a)
                         <tr>
-                            <td class="font-mono text-xs">{{ $a->kode }}</td>
+                            <td class="font-mono text-xs">{{ $a->korek }}</td>
                             <td>{{ $a->nama }}</td>
                             <td>{{ $a->posisi === 'D' ? 'Debet' : 'Kredit' }}</td>
                             <td><x-status :nilai="$a->aktif ? 'Aktif' : 'Nonaktif'" /></td>

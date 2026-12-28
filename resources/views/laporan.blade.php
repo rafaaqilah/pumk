@@ -67,6 +67,6 @@
         @isset($kolektibilitas)
             <section class="halaman-laporan"><x-laporan.kolektibilitas :data="$kolektibilitas" :sampai="$sampai" /></section>
         @endisset
-        <p class="text-xs text-slate-500 print:hidden">Kode akun dan data contoh masih ILUSTRASI. Gunakan tombol Cetak lalu pilih "Simpan sebagai PDF" untuk membuat berkas PDF.</p>
+        <p class="text-xs text-slate-500 print:hidden">Gunakan tombol Cetak lalu pilih "Simpan sebagai PDF" untuk membuat berkas PDF.</p>
     </div>
 </x-layouts.app>

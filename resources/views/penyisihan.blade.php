@@ -10,7 +10,7 @@
         <x-kartu judul="Input hasil penyisihan" keterangan="Isi angka kolom Penyisihan seharusnya dari kertas kerja Excel untuk setiap sektor.">
             <form method="POST" action="{{ route('penyisihan.simpan') }}" class="space-y-5"
                   data-judul="Simpan hasil penyisihan?" data-konfirmasi="Selisih dengan saldo Alokasi Penyisihan saat ini akan dijurnal otomatis (Beban Penyisihan Piutang / Alokasi Penyisihan)."
-                  x-data="{ nilai: {{ Js::from(collect(config('tjsl.sektor'))->mapWithKeys(fn ($s) => [$s => old('nilai.'.$s, isset($perSektor[$s]) ? Fungsi::angka($perSektor[$s]) : '')])) }}, saldo: {{ Fungsi::rp($saldoAkun) }},
+                  x-data="{ nilai: {{ Js::from(collect(config('tjsl.sektor'))->mapWithKeys(fn ($s) => [$s => old('nilai.'.$s, ($perSektor[$s] ?? 0) > 0 ? Fungsi::angka($perSektor[$s]) : '')])) }}, saldo: {{ Fungsi::rp($saldoAkun) }},
                             get total() { return Object.values(this.nilai).reduce((t, v) => t + keAngka(v), 0) } }">
                 @csrf
                 <x-field name="tanggal" label="Posisi per tanggal" jenis="date" wajib :value="$tanggal" :max="now()->toDateString()" class="max-w-xs" />
@@ -81,9 +81,9 @@
                     @forelse ($riwayat as $tgl => $daftar)
                         <tr>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($tgl) }}</td>
-                            <td class="text-xs">{{ $daftar->map(fn ($p) => $p->sektor.' '.Fungsi::angka($p->nilai))->join(' · ') }}</td>
-                            <td class="angka font-semibold">{{ Fungsi::angka($daftar->sum(fn ($p) => Fungsi::sen($p->nilai))) }}</td>
-                            <td>@if ($daftar->first()->jurnal)<span class="font-mono text-xs">{{ $daftar->first()->jurnal->no_bukti }}</span>@else<span class="text-xs text-slate-400">tanpa selisih</span>@endif</td>
+                            <td class="text-xs">{{ collect($daftar['sektor'])->map(fn ($n, $s) => $s.' '.Fungsi::angka($n))->join(' · ') }}</td>
+                            <td class="angka font-semibold">{{ Fungsi::angka(array_sum($daftar['sektor'])) }}</td>
+                            <td><span class="font-mono text-xs">{{ implode(', ', $daftar['bukti']) }}</span></td>
                         </tr>
                     @empty
                         <tr><td colspan="4" class="py-8 text-center text-slate-500">Belum ada hasil kertas kerja yang diinput.</td></tr>

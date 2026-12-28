@@ -10,32 +10,35 @@
 return [
 
     // Bank penyaluran dan penerimaan BRIVA (penyaluran PUMK melalui BRI)
-    'bank_utama' => '1-103',
+    'bank_utama' => '101010204',
+
+    // Kode Bank BRI pada tabel kodebank (dipakai kolom mitra.bankAccount)
+    'kode_bank_bri' => '1',
 
     /*
     | Akun yang dipakai jurnal otomatis. Nama akun mengikuti Laporan Manajemen Program
-    | TJSL Mei 2023; kode akun masih ILUSTRASI. [ISI: kode akun resmi]
+    | TJSL Mei 2023; kode akun mengikuti database lama pkbl.
     */
     'akun' => [
-        'kas' => '1-101',
-        'bank_mandiri' => '1-102',
-        'bank_bri' => '1-103',
-        'piutang' => '1-201',
-        'penyisihan_piutang' => '1-202',
-        'piutang_bermasalah' => '1-401',
-        'penyisihan_bermasalah' => '1-402',
-        'lebih_bayar' => '2-101',
-        'belum_teridentifikasi' => '2-102',
-        'pendapatan_jasa' => '4-101',
-        'jasa_giro' => '4-102',
-        'pendapatan_lain' => '4-103',
-        'inventaris' => '1-301',
-        'aset_neto_tidak_terikat' => '3-102',
-        'dana_pembinaan' => '5-101',
-        'dana_bina_lingkungan' => '5-102',
-        'beban_administrasi' => '5-103',
-        'beban_pemeliharaan' => '5-105',
-        'beban_penyisihan' => '5-106',
+        'kas' => '101010101',
+        'bank_mandiri' => '101010201',
+        'bank_bri' => '101010204',
+        'piutang' => '101060000',
+        'penyisihan_piutang' => '101070000',
+        'piutang_bermasalah' => '103040000',
+        'penyisihan_bermasalah' => '103050000',
+        'lebih_bayar' => '201040000',
+        'belum_teridentifikasi' => '201050000',
+        'pendapatan_jasa' => '403010100',
+        'jasa_giro' => '403020100',
+        'pendapatan_lain' => '403030400',
+        'inventaris' => '102010201',
+        'aset_neto_tidak_terikat' => '400000000',
+        'dana_pembinaan' => '404010000',
+        'dana_bina_lingkungan' => '404020400',
+        'beban_administrasi' => '407010000',
+        'beban_pemeliharaan' => '408010000',
+        'beban_penyisihan' => '411000000',
     ],
 
     /*
@@ -69,7 +72,7 @@ return [
     'bank_pengirim' => ['BRI', 'Mandiri', 'BNI', 'BCA', 'BSI', 'BJB', 'Lainnya'],
 
     // Pilihan rekening penerimaan cicilan
-    'rekening_penerimaan' => ['1-103' => 'Bank BRI (BRIVA)', '1-102' => 'Bank Mandiri', '1-101' => 'Kas'],
+    'rekening_penerimaan' => ['101010204' => 'Bank BRI (BRIVA)', '101010201' => 'Bank Mandiri', '101010101' => 'Kas'],
 
     /*
     | Kolektibilitas menurut hari keterlambatan angsuran tertua yang belum dibayar.
@@ -100,11 +103,15 @@ return [
             'Kota Bandung', 'Kab. Bandung', 'Kab. Bandung Barat', 'Kota Cimahi', 'Kab. Sumedang',
             'Kab. Subang', 'Kab. Majalengka', 'Kab. Sukabumi', 'Kab. Indramayu', 'Kab. Cirebon',
             'Kab. Ciamis', 'Kab. Garut', 'Kab. Tasikmalaya', 'Kab. Cianjur', 'Kab. Kuningan',
+            'Kota Tasikmalaya',
         ],
         'Jawa Tengah' => [
             'Kab. Brebes', 'Kab. Tegal', 'Kota Tegal', 'Kab. Cilacap', 'Kab. Banyumas',
             'Kota Semarang', 'Kab. Semarang', 'Kota Surakarta', 'Kab. Pekalongan',
+            'Kab. Banjarnegara', 'Kab. Batang', 'Kab. Boyolali', 'Kab. Jepara', 'Kab. Karanganyar', 'Kab. Kebumen', 'Kab. Kendal', 'Kab. Klaten', 'Kab. Magelang', 'Kab. Pati', 'Kab. Pemalang', 'Kab. Purbalingga', 'Kab. Purworejo', 'Kab. Rembang', 'Kab. Sukoharjo', 'Kab. Temanggung', 'Kab. Wonogiri', 'Kab. Wonosobo', 'Kota Magelang', 'Kota Salatiga',
         ],
+        'DKI Jakarta' => ['DKI Jakarta'],
+        'Jawa Timur' => ['Kota Surabaya'],
     ],
 
     // Bukti pembayaran mitra: jpg/png/pdf, maks. 2 MB, disimpan di luar folder public

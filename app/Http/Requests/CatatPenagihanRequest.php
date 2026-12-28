@@ -26,7 +26,7 @@ class CatatPenagihanRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'no_kontrak' => ['required', 'exists:kontrak,no_kontrak'],
+            'no_kontrak' => ['required', \App\Models\Mitra::harusAda()],
             'cara' => ['required', Rule::in(['WhatsApp', 'Telepon', 'Kunjungan'])],
             'tanggal' => ['required', 'date', 'before_or_equal:today'],
             'hasil' => ['nullable', 'string', 'max:255'],
@@ -41,7 +41,6 @@ class CatatPenagihanRequest extends FormRequest
     {
         return self::pesanBukti() + [
             'no_kontrak.required' => 'Kontrak wajib dipilih.',
-            'no_kontrak.exists' => 'Kontrak tidak ditemukan.',
             'cara.required' => 'Cara penagihan wajib dipilih.',
             'cara.in' => 'Cara penagihan tidak dikenal.',
             'tanggal.required' => 'Tanggal wajib diisi.',

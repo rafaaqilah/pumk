@@ -142,7 +142,7 @@
                                 </div>
                                 <div>
                                     <label for="f-persen" class="mb-1.5 block text-sm font-medium text-slate-700">Jasa (% per tahun) <span class="text-inti-600">*</span></label>
-                                    <input id="f-persen" name="persen_jasa" x-model="persen" type="number" step="0.01" min="0" max="100" required @if ($errors->has('persen_jasa')) aria-invalid="true" @endif class="block min-h-11 w-full rounded-xl border-0 bg-isian px-3.5 text-sm shadow-sm ring-1 ring-inset ring-slate-300">
+                                    <input id="f-persen" name="persen_jasa" x-model="persen" type="number" step="1" min="0" max="100" required @if ($errors->has('persen_jasa')) aria-invalid="true" @endif class="block min-h-11 w-full rounded-xl border-0 bg-isian px-3.5 text-sm shadow-sm ring-1 ring-inset ring-slate-300">
                                     @error('persen_jasa')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
                                 </div>
                                 <div>
@@ -177,19 +177,19 @@
     @elseif (($halaman ?? 'daftar') === 'form' && $ubah && $ops)
         <div class="mb-6"><x-tombol :href="route('kontrak')" varian="sekunder" ikon="kembali">Kembali ke daftar kontrak</x-tombol></div>
         @php $sudahDisalurkan = in_array($ubah->no_kontrak, $disalurkan, true) || \App\Support\Fungsi::posisi($ubah, now()->toDateString())['disalurkan']; @endphp
-        <x-kartu :judul="'Ubah kontrak '.$ubah->no_kontrak.' · '.$ubah->nama_mitra" :keterangan="$sudahDisalurkan ? 'Dana sudah disalurkan: nilai pinjaman dikunci. Mulai cicil dan lama dapat diubah untuk restrukturisasi.' : 'Jasa dan angsuran per bulan dihitung ulang otomatis.'" class="mb-6">
+        <x-kartu :judul="'Ubah kontrak '.$ubah->no_kontrak.' · '.$ubah->nama_peminjam" :keterangan="$sudahDisalurkan ? 'Dana sudah disalurkan: nilai pinjaman dikunci. Mulai cicil dan lama dapat diubah untuk restrukturisasi.' : 'Jasa dan angsuran per bulan dihitung ulang otomatis.'" class="mb-6">
             <form method="POST" action="{{ route('kontrak.ubah', $ubah) }}" class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                 @csrf @method('PUT')
-                <x-field name="tanggal_kontrak" label="Tanggal kontrak" jenis="date" wajib :value="$ubah->tanggal_kontrak->toDateString()" />
-                <x-field name="mulai_cicil" label="Mulai cicil" jenis="date" wajib :value="$ubah->mulai_cicil->toDateString()" data-min-dari="#f-tanggal_kontrak" />
-                <x-field name="pinjaman" label="Pinjaman pokok" jenis="uang" wajib :value="$ubah->pinjaman" :readonly="$sudahDisalurkan" />
-                <x-field name="persen_jasa" label="Jasa (%/thn)" jenis="number" step="0.01" wajib :value="$ubah->persen_jasa" />
-                <x-field name="lama_bulan" label="Lama (bulan)" jenis="number" wajib :value="$ubah->lama_bulan" />
-                <x-field name="jasa_dibayar_awal" label="Jasa dibayar sebelum sistem" jenis="uang" :value="$ubah->jasa_dibayar_awal" hint="Untuk kontrak lama hasil migrasi" />
+                <x-field name="tanggal_kontrak" label="Tanggal kontrak" jenis="date" wajib :value="$ubah->tglkontrak->toDateString()" />
+                <x-field name="mulai_cicil" label="Mulai cicil" jenis="date" wajib :value="$ubah->startcicil->toDateString()" data-min-dari="#f-tanggal_kontrak" />
+                <x-field name="pinjaman" label="Pinjaman pokok" jenis="uang" wajib :value="$ubah->pinjpokok" :readonly="$sudahDisalurkan" />
+                <x-field name="persen_jasa" label="Jasa (%/thn)" jenis="number" step="1" wajib :value="$ubah->jasa" />
+                <x-field name="lama_bulan" label="Lama (bulan)" jenis="number" wajib :value="$ubah->lama_pinjam" />
+                <div><span class="mb-1.5 block text-sm font-medium text-slate-700">Jasa sudah dibayar</span><p class="rp-tetap">{{ Fungsi::rupiah($ubah->angjasa) }}</p></div>
                 @php $realisasiOtomatis = $ubah->penyaluran?->tanggal; @endphp
                 <x-field name="tanggal_realisasi" label="Tanggal realisasi" jenis="date" :max="now()->toDateString()" :value="$ubah->tanggal_realisasi?->toDateString()"
                          hint="{{ $realisasiOtomatis ? 'Kosongkan = otomatis '.Fungsi::tanggal($realisasiOtomatis).' (tanggal penyaluran)' : 'Kosongkan = otomatis dari tanggal penyaluran dana' }}" />
-                <x-field name="no_briva" label="No. BRIVA" :value="$ubah->no_briva" />
+                <x-field name="no_briva" label="No. BRIVA" :value="$ubah->VA" />
                 <x-field name="status" label="Status" jenis="select" wajib :kosong="false" :value="$ubah->status" :opsi="array_combine(\App\Http\Controllers\KontrakController::STATUS, \App\Http\Controllers\KontrakController::STATUS)" />
                 <x-field name="catatan" label="Catatan" jenis="textarea" baris="2" :value="$ubah->catatan" class="md:col-span-2 xl:col-span-4" />
                 <div class="flex justify-end gap-3 md:col-span-2 xl:col-span-4">
@@ -226,10 +226,10 @@
                     @forelse ($daftarKontrak as $k)
                         <tr>
                             <td class="font-semibold"><a href="{{ route('kontrak.lihat', $k) }}" class="tautan">{{ $k->no_kontrak }}</a></td>
-                            <td style="min-width: 160px"><a href="{{ route('kontrak.lihat', $k) }}" class="rp-utama hover:underline">{{ $k->nama_mitra }}</a><p class="rp-sub">{{ $k->kabupaten }}</p></td>
-                            <td class="whitespace-nowrap">{{ Fungsi::tanggal($k->tanggal_kontrak) }}</td>
-                            <td class="angka">{{ Fungsi::angka($k->pinjaman) }}<p class="rp-sub">{{ $k->lama_bulan }} bulan</p></td>
-                            <td class="angka font-semibold">{{ Fungsi::angka($k->angsuran_bulanan) }}</td>
+                            <td style="min-width: 160px"><a href="{{ route('kontrak.lihat', $k) }}" class="rp-utama hover:underline">{{ $k->nama_peminjam }}</a><p class="rp-sub">{{ $k->kabupaten }}</p></td>
+                            <td class="whitespace-nowrap">{{ Fungsi::tanggal($k->tglkontrak) }}</td>
+                            <td class="angka">{{ Fungsi::angka($k->pinjpokok) }}<p class="rp-sub">{{ $k->lama_pinjam }} bulan</p></td>
+                            <td class="angka font-semibold">{{ Fungsi::angka($k->cicilanperbln) }}</td>
                             <td class="whitespace-nowrap">
                                 @if ($k->penyaluran)
                                     <x-status nilai="Diterima">Disalurkan {{ Fungsi::tanggal($k->penyaluran->tanggal) }}</x-status>

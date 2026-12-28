@@ -87,9 +87,9 @@ class KolektibilitasController extends Controller
             return Fungsi::excel('Kolektibilitas '.$tanggal, [
                 ['nama' => 'Per Mitra', 'judul' => ['KOLEKTIBILITAS MITRA BINAAN', 'Per '.Fungsi::tanggal($tanggal, 'd F Y')],
                     'kolom' => ['NK', 'Nama', 'Kabupaten/kota', 'Provinsi', 'Sektor', 'Angsuran/bln', 'Saldo pokok', 'Tunggakan', 'Bulan tunggak', 'Telat (hari)', 'Kategori', 'Telepon'],
-                    'baris' => $daftar->sortByDesc(fn ($b) => $b['posisi']['telat'])->map(fn ($b) => [$b['kontrak']->no_kontrak, $b['kontrak']->nama_mitra, $b['kontrak']->kabupaten,
-                        $b['kontrak']->provinsi, $b['kontrak']->sektor, Fungsi::rp(Fungsi::sen($b['kontrak']->angsuran_bulanan)), Fungsi::rp($b['posisi']['saldo_pokok']),
-                        Fungsi::rp($b['posisi']['tunggakan']), $b['posisi']['bulan_tunggak'], $b['posisi']['telat'], $b['posisi']['kolektibilitas'], (string) $b['kontrak']->no_telp])->values()->all()],
+                    'baris' => $daftar->sortByDesc(fn ($b) => $b['posisi']['telat'])->map(fn ($b) => [$b['kontrak']->no_kontrak, $b['kontrak']->nama_peminjam, $b['kontrak']->kabupaten,
+                        $b['kontrak']->provinsi, $b['kontrak']->sektor, Fungsi::rp(Fungsi::sen($b['kontrak']->cicilanperbln)), Fungsi::rp($b['posisi']['saldo_pokok']),
+                        Fungsi::rp($b['posisi']['tunggakan']), $b['posisi']['bulan_tunggak'], $b['posisi']['telat'], $b['posisi']['kolektibilitas'], (string) $b['kontrak']->hp])->values()->all()],
                 ['nama' => 'Per Wilayah', 'judul' => ['REKAP KOLEKTIBILITAS PER WILAYAH', 'Per '.Fungsi::tanggal($tanggal, 'd F Y')],
                     'kolom' => array_merge(['Provinsi', 'Kabupaten/kota', 'Mitra'], $kategori, ['Jumlah']),
                     'baris' => $rekapWilayah->map(fn ($r) => array_merge([$r['provinsi'], $r['kabupaten'], $r['jumlah']], array_map(fn ($k) => Fungsi::rp($r[$k]), $kategori), [Fungsi::rp($r['saldo'])]))->all()],
@@ -110,7 +110,7 @@ class KolektibilitasController extends Controller
      * Overview kolektibilitas satu Mitra Binaan: posisi per tanggal, perilaku pembayaran
      * per angsuran (kapan dilunasi, tepat waktu atau terlambat), dan riwayat pembayaran cicilan.
      */
-    public function lihat(Request $request, \App\Models\Kontrak $kontrak): View
+    public function lihat(Request $request, \App\Models\Mitra $kontrak): View
     {
         $tanggal = $request->validate(['tanggal' => ['nullable', 'date']])['tanggal'] ?? now()->toDateString();
         $kartu = Fungsi::kartuPiutang($kontrak, $tanggal);

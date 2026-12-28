@@ -17,16 +17,16 @@
                         <div class="rp-bagian-judul"><div><p class="rp-judul">Identitas</p><p class="rp-ket">No. kontrak (ID Mitra) tidak bisa diubah</p></div></div>
                         <div class="rp-grid rp-3">
                             <div><span class="mb-1.5 block text-sm font-medium text-slate-700">ID Mitra (No. kontrak)</span><p class="rp-tetap">{{ $ubah->no_kontrak }}</p></div>
-                            <x-field name="nama_mitra" label="Nama pemilik" wajib :value="$ubah->nama_mitra" />
-                            <x-field name="no_ktp" label="No. KTP" inputmode="numeric" :value="$ubah->no_ktp" />
-                            <x-field name="no_telp" label="No. telepon / WhatsApp" :value="$ubah->no_telp" />
-                            <x-field name="alamat" label="Alamat rumah" :value="$ubah->alamat" class="rp-2" />
+                            <x-field name="nama_mitra" label="Nama pemilik" wajib :value="$ubah->nama_peminjam" />
+                            <x-field name="no_ktp" label="No. KTP" inputmode="numeric" :value="$ubah->ktp" />
+                            <x-field name="no_telp" label="No. telepon / WhatsApp" :value="$ubah->hp" />
+                            <x-field name="alamat" label="Alamat rumah" :value="$ubah->alamat_rumah" class="rp-2" />
                         </div>
                     </div>
                     <div class="rp-kelompok">
                         <div class="rp-bagian-judul"><div><p class="rp-judul">Usaha &amp; lokasi</p><p class="rp-ket">Lokasi = kabupaten/kota dan provinsi</p></div></div>
                         <div class="rp-grid rp-3">
-                            <x-field name="nama_usaha" label="Nama perusahaan / usaha" :value="$ubah->nama_usaha" />
+                            <x-field name="nama_usaha" label="Nama perusahaan / usaha" :value="$ubah->namaPerusahaan" />
                             <x-field name="sektor" label="Sektor usaha" jenis="select" wajib :value="$ubah->sektor" :opsi="array_combine(config('tjsl.sektor'), config('tjsl.sektor'))" />
                             <x-field name="mulai_usaha" label="Mulai usaha" jenis="date" :max="now()->toDateString()" :value="$ubah->mulai_usaha?->toDateString()" />
                             <x-pilih-wilayah :provinsi="$ubah->provinsi" :kabupaten="$ubah->kabupaten" />
@@ -81,9 +81,9 @@
                         @forelse ($daftarMitra as $m)
                             <tr>
                                 <td class="whitespace-nowrap font-semibold"><a href="{{ route('mitra.lihat', $m) }}" class="tautan">{{ $m->no_kontrak }}</a></td>
-                                <td><a href="{{ route('mitra.lihat', $m) }}" class="font-medium text-slate-800 hover:underline">{{ $m->nama_mitra }}</a><p class="rp-sub">{{ $m->nama_usaha ? $m->nama_usaha.' · ' : '' }}{{ $m->sektor }}</p></td>
+                                <td><a href="{{ route('mitra.lihat', $m) }}" class="font-medium text-slate-800 hover:underline">{{ $m->nama_peminjam }}</a><p class="rp-sub">{{ $m->namaPerusahaan ? $m->namaPerusahaan.' · ' : '' }}{{ $m->sektor }}</p></td>
                                 <td>{{ $m->kabupaten }}<p class="text-xs text-slate-500">{{ $m->provinsi }}</p></td>
-                                <td class="angka">{{ Fungsi::angka($m->pinjaman) }}</td>
+                                <td class="angka">{{ Fungsi::angka($m->pinjpokok) }}</td>
                                 <td><x-status :nilai="$m->status" /></td>
                                 <td class="aksi">
                                     <div class="rp-aksi">

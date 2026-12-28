@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Akun;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -16,8 +17,8 @@ class AkunController extends Controller
     public function index(Request $request): View
     {
         return view('akun', [
-            'daftarAkun' => Akun::query()->orderBy('kode')->get()->groupBy('golongan'),
-            'ubah' => $request->filled('ubah') ? Akun::find($request->string('ubah')) : null,
+            'daftarAkun' => Akun::query()->orderBy('korek')->get()->groupBy('golongan'),
+            'ubah' => $request->filled('ubah') ? Akun::kode((string) $request->string('ubah')) : null,
             'dipakai' => array_values(config('tjsl.akun')),
         ]);
     }
@@ -31,7 +32,7 @@ class AkunController extends Controller
     /** Halaman form ubah (masih di menu yang sama). */
     public function ubahForm(Request $request, Akun $akun): View
     {
-        $request->merge(['ubah' => $akun->kode]);
+        $request->merge(['ubah' => $akun->korek]);
 
         return $this->index($request)->with('halaman', 'form');
     }
@@ -47,22 +48,24 @@ class AkunController extends Controller
             'mode' => ['required', Rule::in(['tambah', 'ubah'])],
         ], ['kode.regex' => 'Kode akun hanya boleh angka, huruf, titik, dan tanda -.']);
 
-        if ($data['mode'] === 'tambah' && Akun::query()->whereKey($data['kode'])->exists()) {
+        if ($data['mode'] === 'tambah' && Akun::kode($data['kode'])) {
             return back()->withInput()->withErrors(['kode' => "Kode akun {$data['kode']} sudah ada. Pakai kode lain atau ubah akun tersebut dari daftar."]);
         }
         unset($data['mode']);
         // Penanda kas & setara kas (dipakai Laporan Arus Kas) tidak diisi manual lagi:
         // akun lama tetap memakai nilai sebelumnya, akun baru otomatis bila namanya Kas/Bank di Aset Lancar.
-        $lama = Akun::find($data['kode']);
+        $lama = Akun::kode($data['kode']);
         $data['kas'] = $lama ? (bool) $lama->kas
             : ($data['golongan'] === 'Aset Lancar' && preg_match('/^(kas|bank)\b/i', $data['nama']) === 1);
         $data['aktif'] = $request->boolean('aktif');
 
-        if (! $data['aktif'] && in_array($data['kode'], config('tjsl.akun'), true)) {
+        if (! $data['aktif'] && in_array(Akun::induk($data['kode']), config('tjsl.akun'), true)) {
             return back()->withInput()->with('galat', "Akun {$data['kode']} dipakai jurnal otomatis dan tidak boleh dinonaktifkan.");
         }
 
-        Akun::updateOrCreate(['kode' => $data['kode']], $data);
+        // Nama bawaan PKBL (berjenjang) hanya diganti bila namanya memang diubah
+        $nama = $lama && $lama->nama === $data['nama'] ? $lama->deskripsiAkun : $data['nama'];
+        Akun::updateOrCreate(['korek' => $data['kode']], ['deskripsiAkun' => $nama] + Arr::only($data, ['golongan', 'posisi', 'kas', 'aktif']));
 
         return redirect()->route('akun')->with('sukses', "Akun {$data['kode']} · {$data['nama']} tersimpan.");
     }

@@ -23,7 +23,7 @@
                 <x-tombol type="button" varian="sekunder" ikon="cetak" x-data x-on:click="window.print()">Cetak</x-tombol>
                 <x-tombol :href="request()->fullUrlWithQuery(['unduh' => 'excel'])" varian="sukses" ikon="unduh">Unduh Excel</x-tombol>
             </form>
-            <x-status :nilai="$neraca['seimbang'] ? 'Lancar' : 'Macet'">{{ $neraca['seimbang'] ? 'Debet = Kredit (seimbang)' : 'Tidak seimbang' }}</x-status>
+            <x-status :nilai="$neraca['seimbang'] ? 'Lancar' : 'Macet'">{{ $neraca['seimbang'] ? 'Debet = Kredit (seimbang)' : 'Selisih '.Fungsi::rupiah($neraca['selisih']).' (data lama)' }}</x-status>
         </div>
 
         <x-laporan.kop judul="Neraca Saldo" :periode="'Periode '.$judulPeriode.' (1 – '.Fungsi::tanggal($akhirBulan, 'd F Y').')'" />
@@ -55,9 +55,9 @@
                         @foreach ($daftar as $i => $b)
                             @php $latar = $i % 2 === 0 ? 'bg-slate-100/70' : ''; @endphp
                             <tr>
-                                <td class="whitespace-nowrap rounded-l-lg px-3 py-2.5 text-slate-500 {{ $latar }}">{{ $b['akun']->kode }}</td>
+                                <td class="whitespace-nowrap rounded-l-lg px-3 py-2.5 text-slate-500 {{ $latar }}">{{ $b['akun']->korek }}</td>
                                 <td class="px-3 py-2.5 text-slate-800 {{ $latar }}">
-                                    <a class="hover:text-navy-700 hover:underline" href="{{ route('buku-besar', ['akun' => $b['akun']->kode, 'dari' => $periode.'-01', 'sampai' => $akhirBulan]) }}">{{ $b['akun']->nama }}</a>
+                                    <a class="hover:text-navy-700 hover:underline" href="{{ route('buku-besar', ['akun' => $b['akun']->korek, 'dari' => $periode.'-01', 'sampai' => $akhirBulan]) }}">{{ $b['akun']->nama }}</a>
                                 </td>
                                 @foreach ($susunan as $kol)
                                     @if ($kol)

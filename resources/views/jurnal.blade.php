@@ -36,7 +36,7 @@
                     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                         <x-field name="tanggal" label="Tanggal" jenis="date" wajib :value="now()->toDateString()" />
                         <x-field name="jenis" label="Jenis jurnal" jenis="select" wajib :kosong="false" x-model="jenis" :opsi="array_combine(Jurnal::JENIS, Jurnal::JENIS)" />
-                        <x-field name="no_kontrak" label="Nomor kontrak" jenis="select" kosong="— Tanpa kontrak —" :opsi="$pilihanKontrak->mapWithKeys(fn ($k) => [$k->no_kontrak => $k->no_kontrak.' · '.$k->nama_mitra])->all()" />
+                        <x-field name="no_kontrak" label="Nomor kontrak" jenis="select" kosong="— Tanpa kontrak —" :opsi="$pilihanKontrak->mapWithKeys(fn ($k) => [$k->no_kontrak => $k->no_kontrak.' · '.$k->nama_peminjam])->all()" />
                         <x-field name="keterangan" label="Keterangan" wajib />
                     </div>
                     <p class="mt-3 rounded-xl bg-navy-50 px-4 py-2 text-xs text-navy-700" x-text="contoh[jenis]"></p>
@@ -79,14 +79,14 @@
         @else
 
         @if ($lihat)
-            <x-kartu :judul="'Jurnal '.$lihat->no_bukti" :keterangan="Fungsi::tanggal($lihat->tanggal, 'd F Y').' · '.$lihat->jenis.($lihat->no_kontrak ? ' · kontrak '.$lihat->no_kontrak.' '.$lihat->kontrak?->nama_mitra : '').' · '.($lihat->otomatis ? 'otomatis' : 'manual').' · '.($lihat->pembuat?->nama ?? '-')" class="mb-6" rapat>
+            <x-kartu :judul="'Jurnal '.$lihat->nobukti" :keterangan="Fungsi::tanggal($lihat->tanggal, 'd F Y').' · '.$lihat->jenis.($lihat->no_kontrak ? ' · kontrak '.$lihat->no_kontrak.' '.$lihat->kontrak?->nama_peminjam : '').' · '.($lihat->otomatis ? 'otomatis' : 'manual').' · '.($lihat->pembuat?->nama ?? '-')" class="mb-6" rapat>
                 <x-slot:aksi><x-tombol type="button" varian="sekunder" kecil ikon="cetak" x-on:click="window.print()">Cetak bukti</x-tombol></x-slot:aksi>
                 <p class="px-6 pt-4 text-sm text-slate-600">{{ $lihat->keterangan }}</p>
                 <table class="tabel mt-2">
                     <thead><tr><th>Akun</th><th class="angka">Debet</th><th class="angka">Kredit</th></tr></thead>
                     <tbody>
                         @foreach ($lihat->detail as $d)
-                            <tr><td><span class="font-mono text-xs">{{ $d->kode_akun }}</span> {{ $d->akun->nama }}</td><td class="angka">{{ Fungsi::sen($d->debet) ? Fungsi::angka($d->debet) : '' }}</td><td class="angka">{{ Fungsi::sen($d->kredit) ? Fungsi::angka($d->kredit) : '' }}</td></tr>
+                            <tr><td><span class="font-mono text-xs">{{ $d->id_akun }}</span> {{ $d->akun?->nama }}</td><td class="angka">{{ Fungsi::sen($d->pemasukan) ? Fungsi::angka($d->pemasukan) : '' }}</td><td class="angka">{{ Fungsi::sen($d->pengeluaran) ? Fungsi::angka($d->pengeluaran) : '' }}</td></tr>
                         @endforeach
                     </tbody>
                 </table>
@@ -123,14 +123,14 @@
                                 <tr>
                                     @if ($i === 0)
                                         <td rowspan="{{ $j->detail->count() }}" class="whitespace-nowrap">{{ Fungsi::tanggal($j->tanggal) }}</td>
-                                        <td rowspan="{{ $j->detail->count() }}" class="whitespace-nowrap"><a href="{{ request()->fullUrlWithQuery(['lihat' => $j->id]) }}" class="tautan font-mono text-xs">{{ $j->no_bukti }}</a></td>
+                                        <td rowspan="{{ $j->detail->count() }}" class="whitespace-nowrap"><a href="{{ request()->fullUrlWithQuery(['lihat' => $j->id_opex]) }}" class="tautan font-mono text-xs">{{ $j->nobukti }}</a></td>
                                         <td rowspan="{{ $j->detail->count() }}"><x-status :nilai="$j->jenis" />@if ($j->otomatis)<p class="mt-1 text-[11px] text-slate-400">otomatis</p>@endif</td>
                                         <td rowspan="{{ $j->detail->count() }}">@if ($j->no_kontrak)<a class="tautan" href="{{ route('kartu-piutang', ['kontrak' => $j->no_kontrak]) }}">{{ $j->no_kontrak }}</a>@else–@endif</td>
                                         <td rowspan="{{ $j->detail->count() }}" class="max-w-64 text-xs text-slate-600">{{ $j->keterangan }}</td>
                                     @endif
-                                    <td @class(['pl-8' => Fungsi::sen($d->kredit) > 0])><span class="font-mono text-xs text-slate-400">{{ $d->kode_akun }}</span> {{ $d->akun->nama }}</td>
-                                    <td class="angka">{{ Fungsi::sen($d->debet) ? Fungsi::angka($d->debet) : '' }}</td>
-                                    <td class="angka">{{ Fungsi::sen($d->kredit) ? Fungsi::angka($d->kredit) : '' }}</td>
+                                    <td @class(['pl-8' => Fungsi::sen($d->pengeluaran) > 0])><span class="font-mono text-xs text-slate-400">{{ $d->id_akun }}</span> {{ $d->akun?->nama }}</td>
+                                    <td class="angka">{{ Fungsi::sen($d->pemasukan) ? Fungsi::angka($d->pemasukan) : '' }}</td>
+                                    <td class="angka">{{ Fungsi::sen($d->pengeluaran) ? Fungsi::angka($d->pengeluaran) : '' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

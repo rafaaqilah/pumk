@@ -4,9 +4,10 @@
     <thead><tr><th>Uraian</th><th class="angka">{{ F::tanggal($kini, 'd M Y') }}</th><th class="angka">{{ F::tanggal($lalu, 'd M Y') }}</th></tr></thead>
     <tbody>
         @foreach ([...$data['pos'], ...$data['hasil_usaha']] as $pos)
+            @continue(! array_filter($pos['total']) && ! array_filter($pos['rincian'], fn ($r) => array_filter($r[1])))
             <tr class="baris-jumlah"><td>{{ $pos['judul'] }}</td><td class="angka">{{ $n($pos['total'][0]) }}</td><td class="angka">{{ $n($pos['total'][1]) }}</td></tr>
             <tr><td colspan="3" class="text-xs italic text-slate-500">{{ $teks }}</td></tr>
-            @foreach ($pos['rincian'] as [$nama, $nilai])
+            @foreach (array_filter($pos['rincian'], fn ($r) => array_filter($r[1])) as [$nama, $nilai])
                 <tr><td class="pl-8">{{ $nama }}</td><td class="angka">{{ $n($nilai[0]) }}</td><td class="angka">{{ $n($nilai[1]) }}</td></tr>
             @endforeach
         @endforeach

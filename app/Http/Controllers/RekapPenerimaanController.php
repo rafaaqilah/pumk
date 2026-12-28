@@ -59,25 +59,7 @@ class RekapPenerimaanController extends Controller
     /** Setiap jurnal angsuran = satu penerimaan, dipecah pokok, jasa, dan kelebihan bayar. */
     private function transaksi(string $dari, string $sampai): Collection
     {
-        $akun = config('tjsl.akun');
-
-        return Jurnal::query()
-            ->where('jenis', 'Angsuran')
-            ->whereBetween('tanggal', [$dari, $sampai])
-            ->with(['detail', 'kontrak'])
-            ->orderBy('tanggal')->orderBy('id')
-            ->get()
-            ->map(fn (Jurnal $j) => [
-                'tanggal' => $j->tanggal,
-                'no_bukti' => $j->no_bukti,
-                'no_kontrak' => $j->no_kontrak,
-                'nama' => $j->kontrak?->nama_mitra,
-                'wilayah' => $j->kontrak?->kabupaten,
-                'jumlah' => $j->detail->sum(fn ($d) => Fungsi::sen($d->debet)),
-                'pokok' => $j->detail->where('kode_akun', $akun['piutang'])->sum(fn ($d) => Fungsi::sen($d->kredit)),
-                'jasa' => $j->detail->where('kode_akun', $akun['pendapatan_jasa'])->sum(fn ($d) => Fungsi::sen($d->kredit)),
-                'lebih' => $j->detail->where('kode_akun', $akun['lebih_bayar'])->sum(fn ($d) => Fungsi::sen($d->kredit)),
-            ]);
+        return Fungsi::daftarCicilan($dari, $sampai);
     }
 
     private function excel(string $mode, string $judulPeriode, Collection $transaksi, Collection $perBulan, array $total): StreamedResponse
@@ -89,7 +71,7 @@ class RekapPenerimaanController extends Controller
                 ['sel' => ['Jumlah', $total['transaksi'], $total['mitra'], Fungsi::rp($total['pokok']), Fungsi::rp($total['jasa']), Fungsi::rp($total['lebih']), Fungsi::rp($total['jumlah'])], 'gaya' => 'total'],
             ]
             : [
-                ...$transaksi->map(fn ($t) => [$t['tanggal']->format('d/m/Y'), $t['no_bukti'], (string) $t['no_kontrak'], (string) $t['nama'], (string) $t['wilayah'],
+                ...$transaksi->map(fn ($t) => [$t['tanggal']->format('d/m/Y'), (string) $t['no_bukti'], (string) $t['no_kontrak'], (string) $t['nama'], (string) $t['wilayah'],
                     Fungsi::rp($t['pokok']), Fungsi::rp($t['jasa']), Fungsi::rp($t['lebih']), Fungsi::rp($t['jumlah'])])->all(),
                 ['sel' => ['Jumlah', '', '', '', '', Fungsi::rp($total['pokok']), Fungsi::rp($total['jasa']), Fungsi::rp($total['lebih']), Fungsi::rp($total['jumlah'])], 'gaya' => 'total'],
             ];

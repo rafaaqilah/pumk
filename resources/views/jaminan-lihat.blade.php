@@ -1,9 +1,9 @@
 @php
     use App\Support\Fungsi;
     $ops = auth()->user()->punyaPeran('Staf Operasional');
-    $lain = $k->jaminan->where('id', '!=', $j->id);
+    $lain = $k->daftarJaminan->where('id', '!=', $j->id);
 @endphp
-<x-layouts.app :judul="'Jaminan '.$j->jenis" :subjudul="$k->no_kontrak.' · '.$k->nama_mitra">
+<x-layouts.app :judul="'Jaminan '.$j->jenis" :subjudul="$k->no_kontrak.' · '.$k->nama_peminjam">
     <div class="mb-6 flex flex-wrap items-center gap-3">
         <x-tombol :href="route('jaminan')" varian="sekunder" ikon="kembali">Kembali ke daftar jaminan</x-tombol>
         @if ($ops)
@@ -32,8 +32,8 @@
         <x-kartu judul="Kontrak">
             <dl class="text-sm">
                 @foreach ([
-                    ['No. kontrak', $k->no_kontrak], ['Nama mitra', $k->nama_mitra], ['Usaha', $k->nama_usaha ?: '–'],
-                    ['Pinjaman', Fungsi::rupiah($k->pinjaman)], ['Tanggal kontrak', Fungsi::tanggal($k->tanggal_kontrak)], ['Status kontrak', $k->status],
+                    ['No. kontrak', $k->no_kontrak], ['Nama mitra', $k->nama_peminjam], ['Usaha', $k->namaPerusahaan ?: '–'],
+                    ['Pinjaman', Fungsi::rupiah($k->pinjpokok)], ['Tanggal kontrak', Fungsi::tanggal($k->tglkontrak)], ['Status kontrak', $k->status],
                 ] as [$lbl, $isi])
                     <div class="flex justify-between gap-4 border-b border-slate-100 py-2"><dt class="text-slate-500">{{ $lbl }}</dt><dd class="text-right font-medium text-slate-800">{{ $isi }}</dd></div>
                 @endforeach

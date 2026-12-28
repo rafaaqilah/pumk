@@ -4,26 +4,26 @@
     $lokasi = trim(($m->kabupaten ?? '').', '.($m->provinsi ?? ''), ', ');
     $identitas = [
         ['ID Mitra (No. Kontrak)', $m->no_kontrak],
-        ['Nama pemilik', $m->nama_mitra],
-        ['Nama perusahaan / usaha', $m->nama_usaha ?: '–'],
-        ['No. KTP', $m->no_ktp ?: '–'],
-        ['No. telepon', $m->no_telp ?: '–'],
+        ['Nama pemilik', $m->nama_peminjam],
+        ['Nama perusahaan / usaha', $m->namaPerusahaan ?: '–'],
+        ['No. KTP', $m->ktp ?: '–'],
+        ['No. telepon', $m->hp ?: '–'],
         ['Sektor usaha', $m->sektor ?: '–'],
-        ['Status binaan', $m->proposal?->jenis ?: '–'],
+        ['Status binaan', $m->proposal?->jenis ?: ($pkbl['jenis'] ?: '–')],
         ['Mulai usaha', $m->mulai_usaha ? Fungsi::tanggal($m->mulai_usaha) : '–'],
         ['Lokasi', $lokasi ?: '–'],
-        ['Alamat rumah', $m->alamat ?: '–'],
+        ['Alamat rumah', $m->alamat_rumah ?: '–'],
         ['Alamat usaha', $m->alamat_usaha ?: '–'],
     ];
     $pinjaman = [
-        ['Tanggal kontrak', Fungsi::tanggal($m->tanggal_kontrak)],
+        ['Tanggal kontrak', Fungsi::tanggal($m->tglkontrak)],
         ['Tanggal realisasi', $realisasi ? Fungsi::tanggal($realisasi) : 'Belum disalurkan'],
-        ['Mulai cicil', Fungsi::tanggal($m->mulai_cicil)],
+        ['Mulai cicil', Fungsi::tanggal($m->startcicil)],
         ['Tanggal jatuh tempo', Fungsi::tanggal($jatuhTempo)],
-        ['Pinjaman pokok', Fungsi::rupiah($m->pinjaman)],
-        ['Jasa', Fungsi::rupiah($m->jasa)],
-        ['Besaran cicilan per bulan', Fungsi::rupiah($m->angsuran_bulanan)],
-        ['Lama pinjaman', $m->lama_bulan.' bulan'],
+        ['Pinjaman pokok', Fungsi::rupiah($m->pinjpokok)],
+        ['Jasa', Fungsi::rupiah($m->pinjjasa)],
+        ['Besaran cicilan per bulan', Fungsi::rupiah($m->cicilanperbln)],
+        ['Lama pinjaman', $m->lama_pinjam.' bulan'],
         ['Status kontrak', $m->status],
         ['Kolektibilitas', $posisi['kolektibilitas']],
         ['Sisa piutang', Fungsi::rupiah($posisi['saldo_jumlah'])],
@@ -32,7 +32,7 @@
         ['Akun Portal Mitra', $m->pengguna ? ($m->pengguna->aktif ? 'Aktif' : 'Nonaktif') : 'Belum ada akun'],
     ];
 @endphp
-<x-layouts.app :judul="'Mitra Binaan '.$m->no_kontrak" :subjudul="$m->nama_mitra.' · '.($m->nama_usaha ?: 'Mitra Binaan')">
+<x-layouts.app :judul="'Mitra Binaan '.$m->no_kontrak" :subjudul="$m->nama_peminjam.' · '.($m->namaPerusahaan ?: 'Mitra Binaan')">
     <style>
         @media print {
             @page { size: A4; margin: 14mm 14mm 16mm; }
@@ -77,21 +77,56 @@
             </section>
         </div>
 
+        @if ($pkbl['isi'])
+            <section class="ml-kolom px-6 pb-6">
+                <p class="mb-3 border-b-2 border-navy-800 pb-1 text-sm font-bold uppercase tracking-wide text-navy-800">Profil Usaha dan Pembinaan</p>
+                <dl class="grid text-sm lg:grid-cols-2" style="column-gap: 1.5rem">
+                    @foreach ($pkbl['isi'] as [$label, $isi])
+                        <div class="flex gap-3 border-b border-slate-100 py-2">
+                            <dt class="w-44 shrink-0 text-slate-500">{{ $label }}</dt>
+                            <dd class="font-medium text-slate-800">{{ $isi }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </section>
+        @endif
+
+        @if ($pkbl['triwulan']->isNotEmpty())
+            <section class="ml-kolom px-6 pb-6">
+                <p class="mb-3 border-b-2 border-navy-800 pb-1 text-sm font-bold uppercase tracking-wide text-navy-800">Laporan Triwulan</p>
+                <table class="tabel">
+                    <thead><tr><th>Tanggal</th><th class="angka">Omzet</th><th class="angka">Laba kotor</th><th class="angka">Laba bersih</th><th>Masalah</th><th>Solusi</th><th>Dukungan</th></tr></thead>
+                    <tbody>
+                        @foreach ($pkbl['triwulan'] as $t)
+                            <tr>
+                                <td>{{ Fungsi::tanggal($t->tgl) }}</td>
+                                <td class="angka">{{ Fungsi::angka((int) $t->omset * 100) }}</td>
+                                <td class="angka">{{ Fungsi::angka((int) $t->labakotor * 100) }}</td>
+                                <td class="angka">{{ Fungsi::angka((int) $t->lababersih * 100) }}</td>
+                                <td>{{ $t->masalah ?: '–' }}</td><td>{{ $t->solusi ?: '–' }}</td><td>{{ $t->support ?: '–' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </section>
+        @endif
+
         <section class="ml-kolom px-6 pb-6">
             <p class="mb-3 border-b-2 border-navy-800 pb-1 text-sm font-bold uppercase tracking-wide text-navy-800">Jaminan</p>
             <table class="tabel">
-                <thead><tr><th>Jenis</th><th>Tempat simpan</th><th>Alamat jaminan</th><th>Tanggal masuk</th><th>Tanggal pengambilan</th></tr></thead>
+                <thead><tr><th>Jenis</th><th>Keterangan</th><th>Tempat simpan</th><th>Alamat jaminan</th><th>Tanggal masuk</th><th>Tanggal pengambilan</th></tr></thead>
                 <tbody>
-                    @forelse ($m->jaminan as $j)
+                    @forelse ($m->daftarJaminan as $j)
                         <tr>
                             <td>{{ $j->jenis }}</td>
+                            <td>{{ collect([$j->nomor_dokumen ? 'No. '.$j->nomor_dokumen : null, $j->atas_nama ? 'a.n. '.$j->atas_nama : null, $j->keterangan])->filter()->join(' · ') ?: '–' }}</td>
                             <td>{{ $j->tempat_simpan ?: '–' }}</td>
                             <td>{{ $j->alamat_jaminan ?: '–' }}</td>
                             <td>{{ Fungsi::tanggal($j->tanggal_terima) }}</td>
                             <td>{{ $j->tanggal_kembali ? Fungsi::tanggal($j->tanggal_kembali) : 'Masih disimpan' }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="py-6 text-center text-slate-500">Belum ada jaminan.</td></tr>
+                        <tr><td colspan="6" class="py-6 text-center text-slate-500">Belum ada jaminan.</td></tr>
                     @endforelse
                 </tbody>
             </table>

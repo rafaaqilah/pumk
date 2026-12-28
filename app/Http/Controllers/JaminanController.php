@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Jaminan;
-use App\Models\Kontrak;
+use App\Models\Mitra;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -32,9 +33,9 @@ class JaminanController extends Controller
         // Pilihan kontrak: kontrak aktif yang BELUM punya jaminan (agar daftar tidak menumpuk).
         // Jaminan tambahan untuk kontrak yang sama ditambahkan lewat tautan "Tambah jaminan lain" (?kontrak=...).
         $tambahan = $request->string('kontrak')->toString();
-        $pilihanKontrak = Kontrak::query()->where('status', 'Aktif')
-            ->where(fn ($q) => $q->doesntHave('jaminan')->when($tambahan !== '', fn ($w) => $w->orWhere('no_kontrak', $tambahan)))
-            ->orderBy('no_kontrak')->get(['no_kontrak', 'nama_mitra']);
+        $pilihanKontrak = Mitra::query()->status('Aktif')
+            ->where(fn ($q) => $q->doesntHave('daftarJaminan')->when($tambahan !== '', fn ($w) => $w->orWhere(fn ($x) => $x->bernomor([$tambahan]))))
+            ->orderBy('nokontrak')->get(['id', 'nokontrak', 'nama_peminjam']);
 
         return view('jaminan', [
             'daftarJaminan' => $daftarJaminan,
@@ -74,7 +75,7 @@ class JaminanController extends Controller
     ];
 
     /** Jaminan baru boleh diambil (dikembalikan) bila kontrak sudah lunas. */
-    private function cekPengambilan(Kontrak $kontrak, ?string $tanggalKembali): ?string
+    private function cekPengambilan(Mitra $kontrak, ?string $tanggalKembali): ?string
     {
         if (! $tanggalKembali) {
             return null;
@@ -86,12 +87,19 @@ class JaminanController extends Controller
 
     public function simpan(Request $request): RedirectResponse
     {
-        $data = $request->validate(array_merge(['no_kontrak' => ['required', 'exists:kontrak,no_kontrak']], $this->aturan()), self::PESAN);
-        if ($galat = $this->cekPengambilan(Kontrak::find($data['no_kontrak']), $data['tanggal_kembali'] ?? null)) {
+        $data = $request->validate(array_merge(['no_kontrak' => ['required', Mitra::harusAda()]], $this->aturan()), self::PESAN);
+        $kontrak = Mitra::nomor($data['no_kontrak']);
+        if ($galat = $this->cekPengambilan($kontrak, $data['tanggal_kembali'] ?? null)) {
             return back()->withInput()->withErrors(['tanggal_kembali' => $galat]);
         }
 
-        Jaminan::create($data);
+        DB::transaction(function () use ($data, $kontrak) {
+            Jaminan::create(['id_mitra' => $kontrak->id] + $data);
+            // Uraian jaminan disimpan di mitra.jaminan; jaminan berikutnya ditambahkan di belakangnya
+            if (! empty($data['keterangan'])) {
+                $kontrak->update(['jaminan' => trim(trim((string) $kontrak->jaminan).'; '.$data['keterangan'], '; ')]);
+            }
+        });
 
         return redirect()->route('jaminan')->with('sukses', "Jaminan {$data['jenis']} untuk kontrak {$data['no_kontrak']} berhasil dibuat.")
             ->with('langkah', [['Tambah jaminan lain untuk kontrak ini', route('jaminan.tambah', ['kontrak' => $data['no_kontrak']])]]);
@@ -104,7 +112,12 @@ class JaminanController extends Controller
             return back()->withInput()->withErrors(['tanggal_kembali' => $galat]);
         }
 
-        $jaminan->update($data);
+        DB::transaction(function () use ($jaminan, $data) {
+            $jaminan->update($data);
+            if ((string) ($data['keterangan'] ?? '') !== (string) $jaminan->keterangan) {
+                $jaminan->kontrak->update(['jaminan' => (string) ($data['keterangan'] ?? '')]);
+            }
+        });
 
         return redirect()->route('jaminan')->with('sukses', "Jaminan {$jaminan->jenis} kontrak {$jaminan->no_kontrak} diperbarui.");
     }
@@ -126,7 +139,7 @@ class JaminanController extends Controller
     /** Detail satu jaminan beserta kontrak dan jaminan lain pada kontrak yang sama. */
     public function lihat(Jaminan $jaminan): View
     {
-        $jaminan->load('kontrak.jaminan');
+        $jaminan->load('kontrak.daftarJaminan');
 
         return view('jaminan-lihat', ['j' => $jaminan, 'k' => $jaminan->kontrak]);
     }

@@ -255,7 +255,7 @@ class LaporanController extends Controller
                     $baris[] = ['sel' => ['', 'Sektor '.$sektor], 'gaya' => 'jumlah'];
                     foreach ($daftar as $b) {
                         [$k, $p] = [$b['kontrak'], $b['posisi']];
-                        $baris[] = array_merge([++$no, $k->no_kontrak, $k->nama_mitra, $k->kabupaten, $k->tanggal_kontrak->year, $k->mulai_cicil->format('d/m/Y')],
+                        $baris[] = array_merge([++$no, $k->no_kontrak, $k->nama_peminjam, $k->kabupaten, $k->tglkontrak->year, $k->startcicil->format('d/m/Y')],
                             array_map(fn ($kol) => $rp($p[$kol]), $kolom), [$p['telat']]);
                     }
                 }
@@ -313,13 +313,13 @@ class LaporanController extends Controller
         $tabelPenyaluran = $penyaluran->groupBy(fn ($j) => $lokasi($j->kontrak))->sortKeys()->map(fn ($g) => [
             'periode' => $g->filter(fn ($j) => $j->tanggal->toDateString() >= $dari)->count(),
             'sd' => $g->count(),
-            'nilai_sd' => $g->sum(fn ($j) => $j->detail->sum(fn ($d) => Fungsi::sen($d->debet))),
+            'nilai_sd' => $g->sum(fn ($j) => $j->detail->sum(fn ($d) => Fungsi::sen($d->pemasukan))),
         ]);
 
         $penagihan = Penagihan::query()->whereBetween('tanggal', [$awalTahun, $sampai])->get();
         $tabelPenagihan = collect(\App\Models\Penagihan::CARA)->mapWithKeys(fn ($c) => [$c => [
-            'periode' => $penagihan->where('cara', $c)->filter(fn ($p) => $p->tanggal->toDateString() >= $dari)->unique('no_kontrak')->count(),
-            'sd' => $penagihan->where('cara', $c)->unique('no_kontrak')->count(),
+            'periode' => $penagihan->where('cara', $c)->filter(fn ($p) => $p->tanggal->toDateString() >= $dari)->unique('id_mitra')->count(),
+            'sd' => $penagihan->where('cara', $c)->unique('id_mitra')->count(),
         ]]);
 
         return [

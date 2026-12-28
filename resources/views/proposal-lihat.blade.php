@@ -98,8 +98,8 @@
                 <x-kartu judul="Kontrak">
                     <dl class="text-sm">
                         @foreach ([
-                            ['No. kontrak', $k->no_kontrak], ['Tanggal kontrak', Fungsi::tanggal($k->tanggal_kontrak)], ['Pinjaman', Fungsi::rupiah($k->pinjaman)],
-                            ['Lama', $k->lama_bulan.' bulan'], ['Status', $k->status],
+                            ['No. kontrak', $k->no_kontrak], ['Tanggal kontrak', Fungsi::tanggal($k->tglkontrak)], ['Pinjaman', Fungsi::rupiah($k->pinjpokok)],
+                            ['Lama', $k->lama_pinjam.' bulan'], ['Status', $k->status],
                         ] as [$lbl, $isi])
                             <div class="flex justify-between gap-4 border-b border-slate-100 py-2"><dt class="text-slate-500">{{ $lbl }}</dt><dd class="text-right font-medium text-slate-800">{{ $isi }}</dd></div>
                         @endforeach

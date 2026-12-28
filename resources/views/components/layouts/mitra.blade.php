@@ -274,7 +274,7 @@
             </nav>
 
             @php
-                $namaLogin = $kontrakSaya?->nama_mitra ?: ($pengguna->nama ?: $pengguna->username);
+                $namaLogin = $kontrakSaya?->nama_peminjam ?: ($pengguna->nama ?: $pengguna->username);
                 $inisial = collect(preg_split('/\s+/', trim((string) $namaLogin)))->filter()->take(2)->map(fn ($k) => mb_strtoupper(mb_substr($k, 0, 1)))->join('');
             @endphp
             <div class="pm-dorong"></div>
@@ -282,7 +282,7 @@
                 <span class="pm-avatar" aria-hidden="true">{{ $inisial ?: 'M' }}</span>
                 <div class="min-w-0">
                     <p class="pm-profil-nama">{{ $namaLogin }}</p>
-                    <p class="pm-profil-sub">{{ $kontrakSaya?->nama_usaha ?: 'Mitra Binaan' }}</p>
+                    <p class="pm-profil-sub">{{ $kontrakSaya?->namaPerusahaan ?: 'Mitra Binaan' }}</p>
                 </div>
             </div>
             <nav class="pm-menu pm-menu-bawah pm-menu-bawah-akun" aria-label="Akun">

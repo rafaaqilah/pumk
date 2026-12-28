@@ -60,17 +60,17 @@ class VerifikasiController extends Controller
                 $konfirmasi->tanggal_bayar->toDateString(),
                 Fungsi::sen($konfirmasi->jumlah),
                 $data['rekening'],
-                "Cicilan {$kontrak->no_kontrak} a.n. {$kontrak->nama_mitra} (konfirmasi #{$konfirmasi->id})",
+                "Cicilan {$kontrak->no_kontrak} a.n. {$kontrak->nama_peminjam} (konfirmasi #{$konfirmasi->id})",
                 'konfirmasi:'.$konfirmasi->id,
                 $request->user(),
             );
 
-            $konfirmasi->update(['status' => 'Diterima', 'id_jurnal' => $jurnal->id, 'diverifikasi_oleh' => $request->user()->id]);
+            $konfirmasi->update(['status' => 'Diterima', 'id_transaksi' => $jurnal->id_opex, 'diverifikasi_oleh' => $request->user()->id]);
 
             return $jurnal;
         });
 
-        return redirect()->route('verifikasi')->with('sukses', "Konfirmasi diterima dan dicatat sebagai jurnal {$jurnal->no_bukti}.");
+        return redirect()->route('verifikasi')->with('sukses', "Konfirmasi diterima dan dicatat sebagai jurnal {$jurnal->nobukti}.");
     }
 
     public function tolak(Request $request, Konfirmasi $konfirmasi): RedirectResponse

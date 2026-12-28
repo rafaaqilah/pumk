@@ -1,6 +1,6 @@
 @php use App\Support\Fungsi; @endphp
 @if ($kartu)
-    <x-layouts.app :judul="'Kartu Piutang '.$kartu['kontrak']->no_kontrak" :subjudul="$kartu['kontrak']->nama_mitra.' · '.$kartu['kontrak']->kabupaten">
+    <x-layouts.app :judul="'Kartu Piutang '.$kartu['kontrak']->no_kontrak" :subjudul="$kartu['kontrak']->nama_peminjam.' · '.$kartu['kontrak']->kabupaten">
         <div class="mb-6 flex flex-wrap items-end gap-3 print:hidden">
             <x-tombol :href="route('kartu-piutang', array_filter(\Illuminate\Support\Arr::except($filter, ['kontrak'])))" varian="sekunder" ikon="kembali">Daftar kartu piutang</x-tombol>
             <form method="GET" class="flex items-end gap-2"><input type="hidden" name="kontrak" value="{{ $kartu['kontrak']->no_kontrak }}"><x-field name="tanggal" label="Posisi per" jenis="date" :value="$tanggal" /><x-tombol type="submit" varian="sekunder" ikon="cari">Tampilkan</x-tombol></form>
@@ -48,10 +48,10 @@
                             @php [$k, $p] = [$b['kontrak'], $b['posisi']]; @endphp
                             <tr>
                                 <td><a class="tautan" href="{{ route('kartu-piutang', ['kontrak' => $k->no_kontrak, 'tanggal' => $tanggal]) }}">{{ $k->no_kontrak }}</a></td>
-                                <td>{{ $k->nama_mitra }}</td>
+                                <td>{{ $k->nama_peminjam }}</td>
                                 <td>{{ $k->kabupaten }}<p class="text-xs text-slate-500">{{ $k->provinsi }}</p></td>
                                 <td>{{ $k->sektor }}</td>
-                                <td>{{ $k->tanggal_kontrak->year }}</td>
+                                <td>{{ $k->tglkontrak->year }}</td>
                                 <td class="angka">{{ Fungsi::angka($p['pinjaman_pokok']) }}</td>
                                 <td class="angka">{{ Fungsi::angka($p['angsuran_pokok']) }}</td>
                                 <td class="angka font-semibold">{{ Fungsi::angka($p['saldo_pokok']) }}</td>

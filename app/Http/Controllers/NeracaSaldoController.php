@@ -26,7 +26,7 @@ class NeracaSaldoController extends Controller
                 'nama' => 'Neraca Saldo', 'judul' => ['NERACA SALDO', 'Periode '.Fungsi::tanggal($dari, 'F Y')],
                 'kolom' => ['Kode', 'Nama akun', 'Golongan', 'Saldo awal debet', 'Saldo awal kredit', 'Mutasi debet', 'Mutasi kredit', 'Saldo akhir debet', 'Saldo akhir kredit'],
                 'baris' => [
-                    ...array_map(fn ($b) => array_merge([$b['akun']->kode, $b['akun']->nama, $b['akun']->golongan], array_map(fn ($k) => Fungsi::rp($b[$k]), $kol)), $n['baris']),
+                    ...array_map(fn ($b) => array_merge([$b['akun']->korek, $b['akun']->nama, $b['akun']->golongan], array_map(fn ($k) => Fungsi::rp($b[$k]), $kol)), $n['baris']),
                     ['sel' => array_merge(['', 'Total', ''], array_map(fn ($k) => Fungsi::rp($n['total'][$k]), $kol)), 'gaya' => 'total'],
                 ],
             ]]);

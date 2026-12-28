@@ -68,7 +68,7 @@
                     @php $u = $k->pengguna; @endphp
                     <tr>
                         <td class="font-mono font-semibold">{{ $k->no_kontrak }}</td>
-                        <td><a href="{{ route('mitra.lihat', $k) }}" class="rp-utama hover:underline">{{ $k->nama_mitra }}</a><p class="rp-sub">{{ $k->no_telp ?: '–' }}</p></td>
+                        <td><a href="{{ route('mitra.lihat', $k) }}" class="rp-utama hover:underline">{{ $k->nama_peminjam }}</a><p class="rp-sub">{{ $k->hp ?: '–' }}</p></td>
                         <td><x-status :nilai="$k->status" /></td>
                         <td>@if ($u)<x-status :nilai="$u->aktif ? 'Aktif' : 'Nonaktif'" />@else<x-status nilai="Belum">Belum ada akun</x-status>@endif</td>
                         <td class="text-xs">

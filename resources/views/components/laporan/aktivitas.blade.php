@@ -4,6 +4,7 @@
     $n = fn ($v) => F::angka($v);
     $baris3 = fn ($nilai) => collect($nilai)->map(fn ($v) => '<td class="angka">'.e($n($v)).'</td>')->join('');
     $nol = [0, 0, 0];
+    $berisi = fn (array $baris) => array_values(array_filter($baris, fn ($b) => array_filter($b['nilai'])));
 @endphp
 <table class="tabel tabel-laporan">
     <thead><x-laporan.judul-kolom :kolom="$data['kolom']" :periode="$periode" /></thead>
@@ -14,7 +15,7 @@
 
         <tr class="baris-judul"><td colspan="4">PERUBAHAN ASET NETO TIDAK TERIKAT</td></tr>
         <tr class="baris-subjudul"><td colspan="4">PENDAPATAN</td></tr>
-        @foreach ($data['pendapatan'] as $i => $b)
+        @foreach ($berisi($data['pendapatan']) as $i => $b)
             <tr><td class="pl-8">{{ $i + 1 }}&nbsp;&nbsp;{{ $b['nama'] }}</td>{!! $baris3($b['nilai']) !!}</tr>
         @endforeach
         <tr class="baris-jumlah"><td>JUMLAH 1</td>{!! $baris3($data['jumlah_pendapatan']) !!}</tr>
@@ -29,7 +30,7 @@
         @endif
 
         <tr class="baris-subjudul"><td colspan="4">BEBAN</td></tr>
-        @foreach ($data['beban'] as $i => $b)
+        @foreach ($berisi($data['beban']) as $i => $b)
             <tr><td class="pl-8">{{ $i + 1 }}&nbsp;&nbsp;{{ $b['nama'] }}</td>{!! $baris3($b['nilai']) !!}</tr>
         @endforeach
         <tr class="baris-jumlah"><td>JUMLAH BEBAN</td>{!! $baris3($data['jumlah_beban']) !!}</tr>

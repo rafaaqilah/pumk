@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\Jaminan;
 use App\Models\Jurnal;
 use App\Models\Konfirmasi;
-use App\Models\Kontrak;
+use App\Models\Mitra;
 use App\Models\Proposal;
 use App\Models\User;
 use App\Support\Fungsi;
@@ -37,7 +37,7 @@ class AlurTjslTest extends TestCase
 
     private function jumlahJurnalAngsuran(string $noKontrak): int
     {
-        return Jurnal::query()->where('no_kontrak', $noKontrak)->where('jenis', 'Angsuran')->count();
+        return Jurnal::query()->where('nokontrak', $noKontrak)->where('jenis', 'Angsuran')->count();
     }
 
     public function test_login_dengan_username_dan_wajib_ganti_sandi_sementara(): void
@@ -79,7 +79,7 @@ class AlurTjslTest extends TestCase
             $this->get($url)->assertOk();
         }
         $this->get('/verifikasi')->assertOk();
-        $this->post('/verifikasi/'.Konfirmasi::query()->value('id').'/terima', ['rekening' => '1-103'])->assertForbidden();
+        $this->post('/verifikasi/'.Konfirmasi::query()->value('id').'/terima', ['rekening' => '101010204'])->assertForbidden();
 
         $this->actingAs($this->pengguna('6002'));
         foreach (['/mitra', '/mitra/konfirmasi', '/mitra/kartu-piutang', '/mitra/kritik-saran'] as $url) {
@@ -100,49 +100,49 @@ class AlurTjslTest extends TestCase
     public function test_entry_mitra_penyaluran_dan_cicilan_langsung_masuk_kartu_piutang(): void
     {
         $this->actingAs($this->pengguna('ops01'))->post('/mitra-binaan', [
-            'no_kontrak' => 'PK-7001', 'nama_mitra' => 'Mitra Uji', 'provinsi' => 'Jawa Tengah', 'kabupaten' => 'Kab. Tegal',
+            'no_kontrak' => '7001', 'nama_mitra' => 'Mitra Uji', 'provinsi' => 'Jawa Tengah', 'kabupaten' => 'Kab. Tegal',
             'sektor' => 'Jasa', 'tanggal_kontrak' => now()->subMonths(2)->toDateString(), 'mulai_cicil' => now()->toDateString(),
             'lama_bulan' => 12, 'pinjaman' => '12.000.000', 'persen_jasa' => '6',
         ])->assertSessionHasNoErrors();
 
-        $kontrak = Kontrak::findOrFail('PK-7001');
-        $this->assertSame('720000.00', $kontrak->jasa);
-        $this->assertSame('1060000.00', $kontrak->angsuran_bulanan);
+        $kontrak = Mitra::nomorAtauGagal('7001');
+        $this->assertSame('720000.00', $kontrak->pinjjasa);
+        $this->assertSame('1060000.00', $kontrak->cicilanperbln);
 
-        $this->actingAs($this->pengguna('ops01'))->post('/penyaluran', ['no_kontrak' => 'PK-7001', 'tanggal' => now()->subMonths(2)->toDateString(),
-            'rekening_sumber' => '1-103', 'bank_tujuan' => 'BRI', 'no_rekening_tujuan' => '0123', 'atas_nama' => 'Mitra Uji'])
+        $this->actingAs($this->pengguna('ops01'))->post('/penyaluran', ['no_kontrak' => '7001', 'tanggal' => now()->subMonths(2)->toDateString(),
+            'rekening_sumber' => '101010204', 'bank_tujuan' => 'BRI', 'no_rekening_tujuan' => '0123', 'atas_nama' => 'Mitra Uji'])
             ->assertSessionHasNoErrors();
-        $this->post('/penyaluran', ['no_kontrak' => 'PK-7001', 'tanggal' => now()->toDateString(), 'rekening_sumber' => '1-103', 'bank_tujuan' => 'BRI'])
+        $this->post('/penyaluran', ['no_kontrak' => '7001', 'tanggal' => now()->toDateString(), 'rekening_sumber' => '101010204', 'bank_tujuan' => 'BRI'])
             ->assertSessionHasErrors('no_kontrak');
-        $this->assertNotNull(\App\Models\Penyaluran::query()->where('no_kontrak', 'PK-7001')->value('id_jurnal'), 'Penyaluran otomatis dijurnal');
-        $this->assertSame(1, Jurnal::query()->where('no_kontrak', 'PK-7001')->where('jenis', 'Penyaluran')->count(), 'Penyaluran tidak boleh dobel');
+        $this->assertNotNull(Mitra::nomor('7001')->penyaluran->id_transaksi, 'Penyaluran otomatis dijurnal');
+        $this->assertSame(1, Jurnal::query()->where('nokontrak', '7001')->where('jenis', 'Penyaluran')->count(), 'Penyaluran tidak boleh dobel');
 
         $token = (string) Str::uuid();
-        $data = ['no_kontrak' => 'PK-7001', 'tanggal' => now()->toDateString(), 'jumlah' => '1.060.000', 'rekening' => '1-103', 'token' => $token];
+        $data = ['no_kontrak' => '7001', 'tanggal' => now()->toDateString(), 'jumlah' => '1.060.000', 'rekening' => '101010204', 'token' => $token];
         $this->actingAs($this->pengguna('ops01'))->post('/cicilan', $data)->assertSessionHasNoErrors();
         $this->post('/cicilan', $data);
-        $this->assertSame(1, $this->jumlahJurnalAngsuran('PK-7001'), 'Tombol simpan ditekan dua kali tetap satu jurnal');
+        $this->assertSame(1, $this->jumlahJurnalAngsuran('7001'), 'Tombol simpan ditekan dua kali tetap satu jurnal');
 
         $posisi = Fungsi::posisi($kontrak, now()->toDateString());
         $this->assertSame(Fungsi::sen('1000000'), $posisi['angsuran_pokok']);
         $this->assertSame(Fungsi::sen('60000'), $posisi['angsuran_jasa']);
         $this->assertSame(Fungsi::sen('11000000'), $posisi['saldo_pokok']);
 
-        $this->get('/kartu-piutang?kontrak=PK-7001')->assertOk()->assertSee('11.000.000');
+        $this->get('/kartu-piutang?kontrak=7001')->assertOk()->assertSee('11.000.000');
         $this->get('/dashboard')->assertSee('1.060.000');
     }
 
     public function test_referensi_mutasi_bank_tidak_bisa_dipakai_dua_kali(): void
     {
         $this->actingAs($this->pengguna('ops01'));
-        $data = ['no_kontrak' => '6003', 'tanggal' => now()->toDateString(), 'jumlah' => '500000', 'rekening' => '1-103', 'referensi' => 'BRIVA-123'];
+        $data = ['no_kontrak' => '6003', 'tanggal' => now()->toDateString(), 'jumlah' => '500000', 'rekening' => '101010204', 'referensi' => 'BRIVA-123'];
         $this->post('/cicilan', $data + ['token' => (string) Str::uuid()])->assertSessionHasNoErrors();
         $this->post('/cicilan', $data + ['token' => (string) Str::uuid()])->assertSessionHasErrors('referensi');
     }
 
     public function test_pembagian_cicilan_jasa_lalu_pokok_tertunggak_lalu_kelebihan(): void
     {
-        $kontrak = Kontrak::findOrFail('6002');
+        $kontrak = Mitra::nomorAtauGagal('6002');
         $posisi = Fungsi::posisi($kontrak, now()->toDateString());
         $this->assertGreaterThan(0, $posisi['tunggakan']);
 
@@ -158,14 +158,14 @@ class AlurTjslTest extends TestCase
 
     public function test_jurnal_manual_dengan_nomor_kontrak_masuk_kartu_piutang(): void
     {
-        $kontrak = Kontrak::findOrFail('6003');
+        $kontrak = Mitra::nomorAtauGagal('6003');
         $sebelum = Fungsi::posisi($kontrak, now()->toDateString())['saldo_pokok'];
 
         $this->actingAs($this->pengguna('akt01'))->post('/jurnal', [
             'tanggal' => now()->toDateString(), 'jenis' => 'Angsuran', 'no_kontrak' => '6003', 'keterangan' => 'Setoran tunai', 'token' => (string) Str::uuid(),
             'baris' => [
-                ['kode_akun' => '1-101', 'debet' => '250.000', 'kredit' => ''],
-                ['kode_akun' => '1-201', 'debet' => '', 'kredit' => '250.000'],
+                ['kode_akun' => '101010101', 'debet' => '250.000', 'kredit' => ''],
+                ['kode_akun' => '101060201', 'debet' => '', 'kredit' => '250.000'],
             ],
         ])->assertSessionHasNoErrors();
 
@@ -177,9 +177,9 @@ class AlurTjslTest extends TestCase
         $this->actingAs($this->pengguna('ops01'));
         $jumlah = Jurnal::count();
         $this->post('/jurnal', ['tanggal' => now()->toDateString(), 'jenis' => 'Beban', 'keterangan' => 'x', 'token' => (string) Str::uuid(),
-            'baris' => [['kode_akun' => '5-103', 'debet' => '10000'], ['kode_akun' => '1-103', 'kredit' => '9000']]])->assertSessionHasErrors('baris');
+            'baris' => [['kode_akun' => '407010000', 'debet' => '10000'], ['kode_akun' => '101010204', 'kredit' => '9000']]])->assertSessionHasErrors('baris');
         $this->post('/jurnal', ['tanggal' => now()->toDateString(), 'jenis' => 'Angsuran', 'keterangan' => 'x', 'token' => (string) Str::uuid(),
-            'baris' => [['kode_akun' => '1-103', 'debet' => '10000'], ['kode_akun' => '1-201', 'kredit' => '10000']]])->assertSessionHasErrors('no_kontrak');
+            'baris' => [['kode_akun' => '101010204', 'debet' => '10000'], ['kode_akun' => '101060201', 'kredit' => '10000']]])->assertSessionHasErrors('no_kontrak');
         $this->assertSame($jumlah, Jurnal::count());
     }
 
@@ -196,8 +196,8 @@ class AlurTjslTest extends TestCase
         Storage::disk(config('tjsl.bukti.disk'))->assertExists($konfirmasi->file_bukti);
 
         $sebelum = $this->jumlahJurnalAngsuran('6001');
-        $this->actingAs($this->pengguna('ops01'))->post("/verifikasi/{$konfirmasi->id}/terima", ['rekening' => '1-103'])->assertSessionHasNoErrors();
-        $this->post("/verifikasi/{$konfirmasi->id}/terima", ['rekening' => '1-103']);
+        $this->actingAs($this->pengguna('ops01'))->post("/verifikasi/{$konfirmasi->id}/terima", ['rekening' => '101010204'])->assertSessionHasNoErrors();
+        $this->post("/verifikasi/{$konfirmasi->id}/terima", ['rekening' => '101010204']);
         $this->assertSame($sebelum + 1, $this->jumlahJurnalAngsuran('6001'));
         $this->assertSame('Diterima', $konfirmasi->fresh()->status);
 
@@ -242,7 +242,7 @@ class AlurTjslTest extends TestCase
         $neraca = Fungsi::neracaSaldo(now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString());
         $this->assertTrue($neraca['seimbang']);
 
-        $piutangBuku = collect($neraca['baris'])->first(fn ($b) => $b['akun']->kode === '1-201')['akhir_debet'];
+        $piutangBuku = collect($neraca['baris'])->first(fn ($b) => $b['akun']->korek === '101060000')['akhir_debet'];
         $totalKartu = Fungsi::daftarPosisi(now()->endOfMonth()->toDateString())->sum('posisi.saldo_pokok');
         $this->assertSame($piutangBuku, $totalKartu);
     }
@@ -271,11 +271,11 @@ class AlurTjslTest extends TestCase
     public function test_jaminan_hanya_kembali_bila_lunas(): void
     {
         $this->actingAs($this->pengguna('ops01'));
-        $belumLunas = Jaminan::query()->where('no_kontrak', '6001')->firstOrFail();
+        $belumLunas = Mitra::nomor('6001')->daftarJaminan()->firstOrFail();
         $this->put("/jaminan/{$belumLunas->id}/kembali", ['tanggal_kembali' => now()->toDateString()])->assertSessionHas('galat');
         $this->assertNull($belumLunas->fresh()->tanggal_kembali);
 
-        $lunas = Jaminan::query()->where('no_kontrak', '6009')->firstOrFail();
+        $lunas = Mitra::nomor('6009')->daftarJaminan()->firstOrFail();
         $this->put("/jaminan/{$lunas->id}/kembali", ['tanggal_kembali' => now()->toDateString()])->assertSessionHas('sukses');
     }
 
@@ -292,7 +292,7 @@ class AlurTjslTest extends TestCase
     {
         $this->actingAs($this->pengguna('ops01'));
         $this->post('/tagihan/surat', ['no_kontrak' => '6004', 'tanggal' => now()->toDateString()])->assertSessionHas('sukses');
-        $surat = \App\Models\Penagihan::query()->where('no_kontrak', '6004')->where('cara', 'Surat')->latest('id')->firstOrFail();
+        $surat = \App\Models\Penagihan::query()->where('id_mitra', Mitra::nomor('6004')->id)->where('cara', 'Surat')->latest('id')->firstOrFail();
         $this->assertStringStartsWith('ST-'.now()->format('Y/m').'/', $surat->nomor_surat);
         $this->get('/tagihan?tab=surat')->assertSee($surat->nomor_surat);
         $this->get("/tagihan/{$surat->id}/cetak")->assertOk()->assertSee('Surat Tagihan Angsuran')->assertSee('Dedi Kurnia');
@@ -331,8 +331,8 @@ class AlurTjslTest extends TestCase
 
     public function test_generate_jurnal_untuk_penyaluran_yang_belum_berjurnal(): void
     {
-        $kontrak = Kontrak::findOrFail('6011');
-        \App\Models\Penyaluran::create(['no_kontrak' => '6011', 'tanggal' => now()->toDateString(), 'jumlah' => $kontrak->pinjaman, 'rekening_sumber' => '1-103', 'bank_tujuan' => 'BRI']);
+        $kontrak = Mitra::nomorAtauGagal('6011');
+        \App\Models\Penyaluran::create(['id_mitra' => $kontrak->id, 'tanggal' => now()->toDateString(), 'rekening_sumber' => '101010204']);
         $this->assertFalse(Fungsi::posisi($kontrak, now()->toDateString())['disalurkan']);
 
         $this->actingAs($this->pengguna('manager01'))->post('/jurnal/generate')->assertForbidden();
@@ -340,7 +340,7 @@ class AlurTjslTest extends TestCase
         $this->post('/jurnal/generate')->assertSessionHas('peringatan');
 
         $this->assertTrue(Fungsi::posisi($kontrak, now()->toDateString())['disalurkan']);
-        $this->assertSame(1, Jurnal::query()->where('no_kontrak', '6011')->where('jenis', 'Penyaluran')->count());
+        $this->assertSame(1, Jurnal::query()->where('nokontrak', '6011')->where('jenis', 'Penyaluran')->count());
     }
 
     public function test_daftar_akun_bisa_ditambah_dan_kode_ganda_ditolak(): void
@@ -349,12 +349,12 @@ class AlurTjslTest extends TestCase
         $this->get('/akun/tambah')->assertOk()->assertSee('Input akun baru')->assertSee('Kembali ke daftar akun');
         $this->post('/akun', ['mode' => 'tambah', 'kode' => '1-104', 'nama' => 'Bank BNI', 'golongan' => 'Aset Lancar', 'posisi' => 'D', 'kas' => '1', 'aktif' => '1'])
             ->assertSessionHasNoErrors();
-        $this->assertTrue(\App\Models\Akun::find('1-104')->kas);
+        $this->assertTrue(\App\Models\Akun::kode('1-104')->kas);
         $this->post('/akun', ['mode' => 'tambah', 'kode' => '1-104', 'nama' => 'Lain', 'golongan' => 'Aset Lancar', 'posisi' => 'D', 'aktif' => '1'])
             ->assertSessionHasErrors('kode');
         $this->post('/akun', ['mode' => 'ubah', 'kode' => '1-104', 'nama' => 'Bank BNI Program', 'golongan' => 'Aset Lancar', 'posisi' => 'D', 'kas' => '1', 'aktif' => '1'])
             ->assertSessionHasNoErrors();
-        $this->assertSame('Bank BNI Program', \App\Models\Akun::find('1-104')->nama);
+        $this->assertSame('Bank BNI Program', \App\Models\Akun::kode('1-104')->nama);
         $this->actingAs($this->pengguna('manager01'))->post('/akun', ['mode' => 'tambah', 'kode' => '9-9'])->assertForbidden();
     }
 
@@ -377,7 +377,7 @@ class AlurTjslTest extends TestCase
         }
         $this->get('/mitra-binaan/6001/ubah')->assertOk()->assertSee('Ubah data mitra 6001');
         $this->get('/kontrak/6001/ubah')->assertOk()->assertSee('Ubah kontrak 6001');
-        $this->get('/akun/1-101/ubah')->assertOk()->assertSee('Ubah akun 1-101');
+        $this->get('/akun/101010101/ubah')->assertOk()->assertSee('Ubah akun 101010101');
         $this->get('/tagihan/6004/catat')->assertOk()->assertSee('Catat penagihan');
         $kritik = \App\Models\KritikSaran::query()->firstOrFail();
         $this->get("/kritik-saran/{$kritik->id}/tanggapi")->assertOk()->assertSee('Kirim tanggapan');
@@ -393,14 +393,15 @@ class AlurTjslTest extends TestCase
     {
         $this->actingAs($this->pengguna('akt01'));
         $this->get('/penyisihan/kertas-kerja')->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        $saldoAwal = Fungsi::saldoSemuaAkun(now()->toDateString())['1-202'];
+        $saldoAwal = Fungsi::saldoSemuaAkun(now()->toDateString())['101070000'];
         $this->assertSame(Fungsi::sen(3_500_000), $saldoAwal);
 
         $this->post('/penyisihan', ['tanggal' => now()->toDateString(), 'nilai' => ['Industri' => '2.000.000', 'Jasa' => '3.000.000', 'Pertanian' => '']])
             ->assertSessionHas('sukses');
-        $this->assertSame(Fungsi::sen(5_000_000), Fungsi::saldoSemuaAkun(now()->toDateString())['1-202']);
-        $jurnal = Jurnal::query()->where('jenis', 'Penyisihan')->latest('id')->with('detail')->firstOrFail();
-        $this->assertSame('1500000.00', $jurnal->detail->firstWhere('kode_akun', '5-106')->debet);
+        $this->assertSame(Fungsi::sen(5_000_000), Fungsi::saldoSemuaAkun(now()->toDateString())['101070000']);
+        $jurnal = Jurnal::query()->where('jenis', 'Penyisihan')->latest('id_opex')->with('detail')->firstOrFail();
+        // Dijurnal per sektor: Industri 1.200.000 menjadi 2.000.000, selisih 800.000 di akun beban sektor Industri
+        $this->assertEquals(800000, $jurnal->detail->firstWhere('id_akun', '411010100')?->pemasukan);
 
         $calk = Fungsi::laporanCalk(now()->toDateString());
         $pos = collect($calk['pos'])->firstWhere('judul', 'Alokasi Penyisihan Piutang Pinjaman Mitra Binaan');
@@ -409,7 +410,7 @@ class AlurTjslTest extends TestCase
 
         // Penyisihan diturunkan: jurnal balik
         $this->post('/penyisihan', ['tanggal' => now()->toDateString(), 'nilai' => ['Industri' => '1.000.000']])->assertSessionHas('sukses');
-        $this->assertSame(Fungsi::sen(1_000_000), Fungsi::saldoSemuaAkun(now()->toDateString())['1-202']);
+        $this->assertSame(Fungsi::sen(1_000_000), Fungsi::saldoSemuaAkun(now()->toDateString())['101070000']);
     }
 
     public function test_unduh_excel_tersedia_di_laporan_dan_daftar(): void

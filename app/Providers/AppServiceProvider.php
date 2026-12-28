@@ -19,6 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Database berisi data asli perusahaan: migrate:fresh, migrate:refresh, migrate:reset, dan db:wipe diblokir
+        \Illuminate\Support\Facades\DB::prohibitDestructiveCommands(! app()->runningUnitTests());
     }
 }

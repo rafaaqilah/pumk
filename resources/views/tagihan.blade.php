@@ -35,9 +35,9 @@
 
         <div class="mt-6">
             <p>Kepada Yth.</p>
-            <p class="font-semibold">Sdr/i. {{ $kontrak->nama_mitra }}</p>
-            <p>{{ $kontrak->nama_usaha }}</p>
-            <p>{{ $kontrak->alamat }}</p>
+            <p class="font-semibold">Sdr/i. {{ $kontrak->nama_peminjam }}</p>
+            <p>{{ $kontrak->namaPerusahaan }}</p>
+            <p>{{ $kontrak->alamat_rumah }}</p>
             <p>{{ $kontrak->kabupaten }}, {{ $kontrak->provinsi }}</p>
         </div>
 
@@ -48,14 +48,14 @@
             <table class="w-full border border-slate-400">
                 <tbody>
                     <tr class="border-b border-slate-300"><td class="px-3 py-1.5">Pinjaman pokok + jasa</td><td class="px-3 py-1.5 text-right tabular-nums">{{ Fungsi::rupiah($posisi['pinjaman_jumlah']) }}</td></tr>
-                    <tr class="border-b border-slate-300"><td class="px-3 py-1.5">Angsuran per bulan</td><td class="px-3 py-1.5 text-right tabular-nums">{{ Fungsi::rupiah($kontrak->angsuran_bulanan) }}</td></tr>
+                    <tr class="border-b border-slate-300"><td class="px-3 py-1.5">Angsuran per bulan</td><td class="px-3 py-1.5 text-right tabular-nums">{{ Fungsi::rupiah($kontrak->cicilanperbln) }}</td></tr>
                     <tr class="border-b border-slate-300"><td class="px-3 py-1.5">Sisa pinjaman (pokok + jasa)</td><td class="px-3 py-1.5 text-right tabular-nums">{{ Fungsi::rupiah($posisi['saldo_jumlah']) }}</td></tr>
                     <tr class="border-b border-slate-300"><td class="px-3 py-1.5">Jumlah angsuran tertunggak</td><td class="px-3 py-1.5 text-right">{{ $posisi['bulan_tunggak'] }} bulan (terlambat {{ $cetak->telat }} hari)</td></tr>
                     <tr class="font-bold"><td class="px-3 py-1.5">Tunggakan yang harus dibayar</td><td class="px-3 py-1.5 text-right tabular-nums">{{ Fungsi::rupiah($cetak->tunggakan) }}</td></tr>
                 </tbody>
             </table>
             <p>Sehubungan dengan hal tersebut, kami mohon Saudara/i segera melunasi tunggakan di atas melalui Virtual Account BRI (BRIVA) TJSL PT INTI
-                nomor <strong>{{ $kontrak->no_briva ?? '[ISI: nomor BRIVA]' }}</strong>, lalu mengirim konfirmasi pembayaran melalui Portal Mitra Binaan
+                nomor <strong>{{ $kontrak->VA ?? '[ISI: nomor BRIVA]' }}</strong>, lalu mengirim konfirmasi pembayaran melalui Portal Mitra Binaan
                 atau menghubungi Unit TJSL.</p>
             <p>Apabila Saudara/i telah melakukan pembayaran, mohon abaikan surat ini. Atas perhatian dan kerja samanya kami ucapkan terima kasih.</p>
         </div>
@@ -73,7 +73,7 @@
 </body>
 </html>
 @elseif (isset($formCatat))
-<x-layouts.app judul="Catat Penagihan" :subjudul="$kontrak->no_kontrak.' · '.$kontrak->nama_mitra.' · '.$kontrak->kabupaten">
+<x-layouts.app judul="Catat Penagihan" :subjudul="$kontrak->no_kontrak.' · '.$kontrak->nama_peminjam.' · '.$kontrak->kabupaten">
     <div class="mb-6"><x-tombol :href="route('tagihan')" varian="sekunder" ikon="kembali">Kembali ke daftar tunggakan</x-tombol></div>
     <div class="grid gap-6 xl:grid-cols-3">
         <x-kartu judul="Catat penagihan" keterangan="Hasil menghubungi Mitra Binaan lewat WhatsApp, telepon, atau kunjungan" class="xl:col-span-2">
@@ -95,7 +95,7 @@
                 <div class="flex justify-between"><dt class="text-slate-500">Kolektibilitas</dt><dd><x-status :nilai="$posisi['kolektibilitas']" /></dd></div>
                 <div class="flex justify-between"><dt class="text-slate-500">Tunggakan</dt><dd class="font-semibold text-inti-700">{{ Fungsi::rupiah($posisi['tunggakan']) }}</dd></div>
                 <div class="flex justify-between"><dt class="text-slate-500">Angsuran tertunggak</dt><dd>{{ $posisi['bulan_tunggak'] }} bulan · {{ $posisi['telat'] }} hari</dd></div>
-                <div class="flex justify-between"><dt class="text-slate-500">Telepon</dt><dd>{{ $kontrak->no_telp ?? '–' }}</dd></div>
+                <div class="flex justify-between"><dt class="text-slate-500">Telepon</dt><dd>{{ $kontrak->hp ?? '–' }}</dd></div>
             </dl>
             <p class="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Riwayat terakhir</p>
             <ul class="mt-2 space-y-1 text-sm">
@@ -141,10 +141,10 @@
                     <div class="grid gap-4 px-6 py-4 xl:grid-cols-[1.3fr_1fr_1.4fr]">
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <a class="tautan" href="{{ route('kartu-piutang', ['kontrak' => $k->no_kontrak]) }}">{{ $k->no_kontrak }} · {{ $k->nama_mitra }}</a>
+                                <a class="tautan" href="{{ route('kartu-piutang', ['kontrak' => $k->no_kontrak]) }}">{{ $k->no_kontrak }} · {{ $k->nama_peminjam }}</a>
                                 <x-status :nilai="$p['kolektibilitas']" />
                             </div>
-                            <p class="text-xs text-slate-500">{{ $k->kabupaten }}, {{ $k->provinsi }} · {{ $k->no_telp ?? 'tanpa telepon' }}</p>
+                            <p class="text-xs text-slate-500">{{ $k->kabupaten }}, {{ $k->provinsi }} · {{ $k->hp ?? 'tanpa telepon' }}</p>
                             <p class="mt-2 text-sm">Tunggakan <strong class="tabular-nums text-inti-700">{{ Fungsi::rupiah($p['tunggakan']) }}</strong> · {{ $p['bulan_tunggak'] }} bulan · telat {{ $p['telat'] }} hari</p>
                             <p class="text-xs text-slate-500">Saran tindakan: <strong>{{ $saran($p['bulan_tunggak']) }}</strong></p>
                         </div>
@@ -164,7 +164,7 @@
                         <div class="flex flex-wrap content-start items-start gap-2">
                             @if ($ops)
                                 <x-tombol :href="route('tagihan.form', $k)" varian="sekunder" kecil ikon="ubah">Catat penagihan</x-tombol>
-                                <form method="POST" action="{{ route('tagihan.surat') }}" data-judul="Terbitkan surat tagih?" data-konfirmasi="Surat tagih bernomor akan dibuat untuk {{ $k->nama_mitra }} ({{ $k->no_kontrak }})." data-tombol="Ya, terbitkan" x-data="{ kirim: false }" x-on:submit="kirim = true">@csrf
+                                <form method="POST" action="{{ route('tagihan.surat') }}" data-judul="Terbitkan surat tagih?" data-konfirmasi="Surat tagih bernomor akan dibuat untuk {{ $k->nama_peminjam }} ({{ $k->no_kontrak }})." data-tombol="Ya, terbitkan" x-data="{ kirim: false }" x-on:submit="kirim = true">@csrf
                                     <input type="hidden" name="no_kontrak" value="{{ $k->no_kontrak }}"><input type="hidden" name="tanggal" value="{{ now()->toDateString() }}">
                                     <x-tombol type="submit" varian="bahaya" kecil ikon="surat" x-bind:disabled="kirim">Terbitkan surat tagih</x-tombol>
                                 </form>
@@ -188,7 +188,7 @@
                             <td class="font-mono text-xs font-semibold">{{ $s->nomor_surat }}</td>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($s->tanggal) }}</td>
                             <td>{{ $s->no_kontrak }}</td>
-                            <td>{{ $s->kontrak->nama_mitra }}<p class="text-xs text-slate-500">{{ $s->kontrak->kabupaten }}</p></td>
+                            <td>{{ $s->kontrak->nama_peminjam }}<p class="text-xs text-slate-500">{{ $s->kontrak->kabupaten }}</p></td>
                             <td>{{ $s->surat_ke }}</td>
                             <td class="angka">{{ Fungsi::angka($s->tunggakan) }}</td>
                             <td class="angka">{{ $s->telat }} hr</td>
@@ -206,7 +206,7 @@
                                         <div class="w-full rounded-3xl bg-white shadow-2xl" style="max-width: 560px; margin: 3rem 0" role="dialog" aria-modal="true">
                                             <div class="border-b border-slate-100 px-6 py-4">
                                                 <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Unggah bukti surat tagih</p>
-                                                <p class="text-base font-bold text-navy-800">{{ $s->nomor_surat }} · {{ $s->kontrak->nama_mitra }}</p>
+                                                <p class="text-base font-bold text-navy-800">{{ $s->nomor_surat }} · {{ $s->kontrak->nama_peminjam }}</p>
                                             </div>
                                             <form method="POST" action="{{ route('tagihan.bukti.unggah', $s) }}" enctype="multipart/form-data" class="p-6" style="display:block" data-tanpa-konfirmasi x-data="{ kirim: false }" x-on:submit="kirim = true">
                                                 @csrf
@@ -240,7 +240,7 @@
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($r->tanggal) }}</td>
                             <td>{{ $r->cara }}@if ($r->nomor_surat)<p class="font-mono text-xs"><a class="tautan" href="{{ route('tagihan.cetak', $r) }}">{{ $r->nomor_surat }}</a></p>@endif</td>
                             <td>{{ $r->no_kontrak }}</td>
-                            <td>{{ $r->kontrak->nama_mitra }}</td>
+                            <td>{{ $r->kontrak->nama_peminjam }}</td>
                             <td class="angka">{{ Fungsi::angka($r->tunggakan) }}</td>
                             <td class="max-w-64 text-xs">{{ $r->hasil ?? '–' }}@if ($r->bukti->isNotEmpty())<div class="mt-1"><x-lampiran-bukti :bukti="$r->bukti" /></div>@endif</td>
                             <td class="whitespace-nowrap">{{ $r->janji_bayar ? Fungsi::tanggal($r->janji_bayar) : '–' }}</td>

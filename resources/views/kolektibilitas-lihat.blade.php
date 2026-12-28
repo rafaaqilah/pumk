@@ -13,7 +13,7 @@
     $berikutnya = $jadwalBayar->first(fn ($a) => $a['status'] !== 'Lunas' && $a['jatuh_tempo']->gte($hariIni));
     $telatTerlama = $jadwalBayar->max('telat_hari') ?? 0;
 @endphp
-<x-layouts.app :judul="'Kolektibilitas '.$k->no_kontrak" :subjudul="$k->nama_mitra.' · posisi per '.Fungsi::tanggal($tanggal, 'd F Y')">
+<x-layouts.app :judul="'Kolektibilitas '.$k->no_kontrak" :subjudul="$k->nama_peminjam.' · posisi per '.Fungsi::tanggal($tanggal, 'd F Y')">
     <div class="mb-6 flex flex-wrap items-end justify-between gap-3 print:hidden">
         <div class="flex flex-wrap gap-3">
             <x-tombol :href="route('kolektibilitas', ['tanggal' => $tanggal])" varian="sekunder" ikon="kembali">Kembali</x-tombol>
@@ -33,7 +33,7 @@
                 ['Kolektibilitas', $p['kolektibilitas'], $p['telat'] > 0 ? 'Terlambat '.$p['telat'].' hari' : 'Tidak ada keterlambatan', $warnaK],
                 ['Tunggakan', Fungsi::rupiah($p['tunggakan']), $tertunggak->count().' angsuran lewat jatuh tempo', $p['tunggakan'] > 0 ? '#B91C1C' : '#172B66'],
                 ['Sisa piutang', Fungsi::rupiah($p['saldo_jumlah']), 'Pokok '.Fungsi::angka($p['saldo_pokok']).' · jasa '.Fungsi::angka($p['saldo_jasa']), '#172B66'],
-                ['Pelunasan pokok', $persen_lunas.'%', $lunas_ke.' dari '.$k->lama_bulan.' angsuran lunas', '#172B66'],
+                ['Pelunasan pokok', $persen_lunas.'%', $lunas_ke.' dari '.$k->lama_pinjam.' angsuran lunas', '#172B66'],
             ] as $i => [$lbl, $nilai, $ket, $warna])
                 <div class="px-5 py-4" style="{{ $i > 0 ? 'border-left: 1px solid #EEF2F6' : '' }}">
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $lbl }}</p>
@@ -49,10 +49,10 @@
         <x-kartu judul="Mitra dan kontrak">
             <dl class="text-sm">
                 @foreach ([
-                    ['No. kontrak', $k->no_kontrak], ['Nama pemilik', $k->nama_mitra], ['Usaha', $k->nama_usaha ?: '–'], ['Sektor', $k->sektor ?: '–'],
-                    ['Lokasi', trim($k->kabupaten.', '.$k->provinsi, ', ')], ['Telepon', $k->no_telp ?: '–'],
-                    ['Pinjaman pokok', Fungsi::rupiah($k->pinjaman)], ['Cicilan per bulan', Fungsi::rupiah($k->angsuran_bulanan)],
-                    ['Masa angsuran', Fungsi::tanggal($k->mulai_cicil).' s.d. '.Fungsi::tanggal($jatuh_tempo_akhir)],
+                    ['No. kontrak', $k->no_kontrak], ['Nama pemilik', $k->nama_peminjam], ['Usaha', $k->namaPerusahaan ?: '–'], ['Sektor', $k->sektor ?: '–'],
+                    ['Lokasi', trim($k->kabupaten.', '.$k->provinsi, ', ')], ['Telepon', $k->hp ?: '–'],
+                    ['Pinjaman pokok', Fungsi::rupiah($k->pinjpokok)], ['Cicilan per bulan', Fungsi::rupiah($k->cicilanperbln)],
+                    ['Masa angsuran', Fungsi::tanggal($k->startcicil).' s.d. '.Fungsi::tanggal($jatuh_tempo_akhir)],
                 ] as [$lbl, $isi])
                     <div class="flex justify-between gap-4 border-b border-slate-100 py-2"><dt class="text-slate-500">{{ $lbl }}</dt><dd class="text-right font-medium text-slate-800">{{ $isi }}</dd></div>
                 @endforeach
@@ -63,7 +63,7 @@
         <x-kartu judul="Pembayaran">
             <dl class="text-sm">
                 @foreach (array_filter([
-                    ['Angsuran sudah jatuh tempo', $perilaku['jatuh_tempo'].' dari '.$k->lama_bulan, null],
+                    ['Angsuran sudah jatuh tempo', $perilaku['jatuh_tempo'].' dari '.$k->lama_pinjam, null],
                     ['Dibayar tepat waktu', $perilaku['tepat'].' angsuran', '#047857'],
                     ['Dibayar terlambat', $perilaku['telat'].' angsuran'.($perilaku['telat'] ? ' (paling lama '.$telatTerlama.' hari)' : ''), $perilaku['telat'] ? '#B45309' : null],
                     $perilaku['awal'] ? ['Lunas, tanggal bayar tidak tercatat', $perilaku['awal'].' angsuran', null] : null,
@@ -132,7 +132,7 @@
                     @forelse ($pembayaran as $r)
                         <tr>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($r['jurnal']->tanggal) }}</td>
-                            <td class="font-mono text-xs">{{ $r['jurnal']->no_bukti }}</td>
+                            <td class="font-mono text-xs">{{ $r['jurnal']->nobukti }}</td>
                             <td class="angka">{{ Fungsi::angka($r['bayar_pokok']) }}</td>
                             <td class="angka">{{ Fungsi::angka($r['bayar_jasa']) }}</td>
                             <td class="angka">{{ $r['lebih'] ? Fungsi::angka($r['lebih']) : '–' }}</td>

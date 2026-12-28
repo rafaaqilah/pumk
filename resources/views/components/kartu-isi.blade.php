@@ -8,11 +8,10 @@
 @php
     use App\Support\Fungsi;
     [$k, $p] = [$kartu['kontrak'], $kartu['posisi']];
-    $akunBank = \App\Models\Akun::query()->pluck('nama', 'kode');
+    $akunBank = \App\Models\Akun::query()->where('kas', true)->get()->mapWithKeys(fn ($a) => [$a->korek => $a->nama]);
     $warnaStatus = ['Lunas' => 'Lunas', 'Sebagian' => 'Kurang Lancar', 'Tertunggak' => 'Macet', 'Jatuh tempo berikutnya' => 'Menunggu'];
 
-    // Saldo awal sebelum transaksi tercatat = pinjaman pokok + jasa (dikurangi jasa yang dibayar sebelum sistem)
-    $jasaAwal = Fungsi::sen($k->jasa_dibayar_awal);
+    $jasaAwal = 0;
 
     // Baris ANGSURAN PINJAMAN dari riwayat jurnal kontrak (sama dengan perhitungan saldo kartu piutang)
     $baris = $kartu['riwayat']->values()->map(function ($r) use ($akunBank) {
@@ -26,7 +25,7 @@
 
         return [
             'tanggal' => $j->tanggal,
-            'no_bukti' => $j->no_bukti,
+            'no_bukti' => $j->nobukti,
             'keterangan' => $keterangan,
             'penyaluran' => $r['tambah_pokok'] > 0,
             'pokok' => $r['bayar_pokok'],
@@ -41,8 +40,9 @@
     $jumlahJasa = $angsuran->sum('jasa') + $jasaAwal;
     $jumlahLebih = $angsuran->sum('lebih');
 
-    $jaminan = $k->jaminan->map(fn ($j) => trim($j->jenis.' '.($j->nomor_dokumen ? 'No. '.$j->nomor_dokumen : '').($j->atas_nama ? ' a.n. '.$j->atas_nama : '')))->filter()->join('; ');
-    $statusBinaan = $k->proposal?->jenis;
+    $jaminan = $k->daftarJaminan->map(fn ($j) => trim($j->jenis.' '.($j->nomor_dokumen ? 'No. '.$j->nomor_dokumen : '').($j->atas_nama ? ' a.n. '.$j->atas_nama : '')))->filter()->join('; ');
+    $jaminan = trim((string) $k->getAttribute('jaminan')) ?: $jaminan;
+    $statusBinaan = trim((string) $k->barulanjutan) !== '' ? ucfirst(strtolower(trim($k->barulanjutan))) : $k->proposal?->jenis;
     $angka = fn (int $sen) => Fungsi::angka($sen);
     $pengguna = auth()->user();
 @endphp
@@ -140,24 +140,24 @@
     <div class="kp-identitas">
         <dl>
             <dt>No. ID</dt><span class="kp-titik">:</span><dd class="kp-tebal">{{ $k->no_kontrak }}</dd>
-            <dt>Nama Perusahaan</dt><span class="kp-titik">:</span><dd class="kp-tebal">{{ $k->nama_usaha ?: '-' }}</dd>
-            <dt>Nama Pemilik</dt><span class="kp-titik">:</span><dd class="kp-tebal">{{ $k->nama_mitra ?: '-' }}</dd>
-            <dt>Alamat</dt><span class="kp-titik">:</span><dd>{{ $k->alamat ?: '-' }}@if ($k->kabupaten)<span class="kp-ket-kecil">{{ $k->kabupaten }}, {{ $k->provinsi }}</span>@endif</dd>
+            <dt>Nama Perusahaan</dt><span class="kp-titik">:</span><dd class="kp-tebal">{{ $k->namaPerusahaan ?: '-' }}</dd>
+            <dt>Nama Pemilik</dt><span class="kp-titik">:</span><dd class="kp-tebal">{{ $k->nama_peminjam ?: '-' }}</dd>
+            <dt>Alamat</dt><span class="kp-titik">:</span><dd>{{ $k->alamat_rumah ?: '-' }}@if ($k->kabupaten)<span class="kp-ket-kecil">{{ $k->kabupaten }}, {{ $k->provinsi }}</span>@endif</dd>
             <dt>Status Binaan</dt><span class="kp-titik">:</span><dd>{{ $statusBinaan ?: '-' }}</dd>
-            <dt>Telephone</dt><span class="kp-titik">:</span><dd>{{ $k->no_telp ?: '-' }}</dd>
+            <dt>Telephone</dt><span class="kp-titik">:</span><dd>{{ $k->hp ?: '-' }}</dd>
             <dt>Sektor</dt><span class="kp-titik">:</span><dd>{{ $k->sektor ?: '-' }}</dd>
             <dt>Jaminan</dt><span class="kp-titik">:</span><dd>{{ $jaminan ?: '-' }}</dd>
             <dt>Catatan</dt><span class="kp-titik">:</span><dd>{{ $k->catatan ?: '-' }}</dd>
         </dl>
         <dl>
-            <dt>Mulai Cicil</dt><span class="kp-titik">:</span><dd class="kp-kanan">{{ $k->mulai_cicil ? Fungsi::tanggal($k->mulai_cicil, 'd M Y') : '-' }}</dd>
+            <dt>Mulai Cicil</dt><span class="kp-titik">:</span><dd class="kp-kanan">{{ $k->startcicil ? Fungsi::tanggal($k->startcicil, 'd M Y') : '-' }}</dd>
             <dt>Jatuh Tempo</dt><span class="kp-titik">:</span><dd class="kp-kanan">{{ $kartu['jatuh_tempo_akhir'] ? Fungsi::tanggal($kartu['jatuh_tempo_akhir'], 'd M Y') : '-' }}</dd>
-            <dt>Lama Pinjaman</dt><span class="kp-titik">:</span><dd class="kp-kanan">{{ $k->lama_bulan ? $k->lama_bulan.' bulan' : '-' }}</dd>
-            <dt>Cicilan / Bulan</dt><span class="kp-titik">:</span><dd class="kp-kanan kp-tebal">{{ $angka(Fungsi::sen($k->angsuran_bulanan)) }}</dd>
+            <dt>Lama Pinjaman</dt><span class="kp-titik">:</span><dd class="kp-kanan">{{ $k->lama_pinjam ? $k->lama_pinjam.' bulan' : '-' }}</dd>
+            <dt>Cicilan / Bulan</dt><span class="kp-titik">:</span><dd class="kp-kanan kp-tebal">{{ $angka(Fungsi::sen($k->cicilanperbln)) }}</dd>
             <dt>Dana Binaan</dt><span class="kp-titik">:</span><dd class="kp-kanan">{{ $angka($p['pinjaman_pokok']) }}</dd>
             <dt>Jasa Binaan</dt><span class="kp-titik">:</span><dd class="kp-kanan">{{ $angka($p['pinjaman_jasa']) }}</dd>
             <dt>Jumlah Binaan</dt><span class="kp-titik">:</span><dd class="kp-kanan kp-tebal">{{ $angka($p['pinjaman_jumlah']) }}</dd>
-            <dt>Virtual Account</dt><span class="kp-titik">:</span><dd class="kp-kanan" style="letter-spacing:.03em">{{ $k->no_briva ?: '-' }}</dd>
+            <dt>Virtual Account</dt><span class="kp-titik">:</span><dd class="kp-kanan" style="letter-spacing:.03em">{{ $k->VA ?: '-' }}</dd>
         </dl>
     </div>
 

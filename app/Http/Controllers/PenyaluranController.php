@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Kontrak;
+use App\Models\Mitra;
 use App\Models\Penyaluran;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
@@ -34,15 +34,15 @@ class PenyaluranController extends Controller
                 'nama' => 'Penyaluran', 'judul' => ['DATA PENYALURAN PINJAMAN MITRA BINAAN', 'Tahun '.$tahun],
                 'kolom' => ['Tanggal', 'NK', 'Nama', 'Sektor', 'Kabupaten/kota', 'Provinsi', 'Dari rekening', 'Bank tujuan', 'No rekening', 'Atas nama', 'Referensi', 'Jumlah', 'No jurnal'],
                 'baris' => [
-                    ...$daftar->map(fn ($d) => [$d->tanggal->format('d/m/Y'), $d->no_kontrak, $d->kontrak->nama_mitra, $d->kontrak->sektor, $d->kontrak->kabupaten, $d->kontrak->provinsi,
-                        (string) $d->rekening?->nama, $d->bank_tujuan, (string) $d->no_rekening_tujuan, (string) $d->atas_nama, (string) $d->no_referensi, Fungsi::rp(Fungsi::sen($d->jumlah)), (string) $d->jurnal?->no_bukti])->all(),
+                    ...$daftar->map(fn ($d) => [$d->tanggal->format('d/m/Y'), $d->no_kontrak, $d->kontrak->nama_peminjam, $d->kontrak->sektor, $d->kontrak->kabupaten, $d->kontrak->provinsi,
+                        (string) $d->rekening?->nama, $d->bank_tujuan, (string) $d->no_rekening_tujuan, (string) $d->atas_nama, (string) $d->no_referensi, Fungsi::rp(Fungsi::sen($d->jumlah)), (string) $d->jurnal?->nobukti])->all(),
                     ['sel' => ['Jumlah', $daftar->count().' mitra', '', '', '', '', '', '', '', '', '', Fungsi::rp($daftar->sum(fn ($d) => Fungsi::sen($d->jumlah))), ''], 'gaya' => 'total'],
                 ],
             ]]);
         }
 
         return view('penyaluran', [
-            'belumDisalurkan' => Kontrak::query()->where('status', 'Aktif')->doesntHave('penyaluran')->orderBy('tanggal_kontrak')->get(),
+            'belumDisalurkan' => Mitra::query()->status('Aktif')->doesntHave('penyaluran')->orderBy('tglkontrak')->get(),
             'daftar' => Penyaluran::query()->with(['kontrak', 'jurnal', 'rekening', 'pencatat'])
                 ->whereYear('tanggal', $tahun)
                 ->when($filter['cari'] ?? null, fn ($q, $v) => $q->whereHas('kontrak', fn ($k) => $k->cari($v)))
@@ -65,7 +65,11 @@ class PenyaluranController extends Controller
         $request->merge(['rekening_sumber' => config('tjsl.bank_utama'), 'bank_tujuan' => 'BRI']);
 
         $data = $request->validate([
-            'no_kontrak' => ['required', 'exists:kontrak,no_kontrak', 'unique:penyaluran,no_kontrak'],
+            'no_kontrak' => ['required', Mitra::harusAda(), function (string $kolom, mixed $nilai, \Closure $gagal) {
+                if (Mitra::nomor((string) $nilai)?->penyaluran()->exists()) {
+                    $gagal('Kontrak ini sudah tercatat disalurkan.');
+                }
+            }],
             'tanggal' => ['required', 'date', 'before_or_equal:today'],
             'rekening_sumber' => ['required', Rule::in(array_keys(config('tjsl.rekening_penerimaan')))],
             'bank_tujuan' => ['required', 'string', 'max:30'],
@@ -81,7 +85,8 @@ class PenyaluranController extends Controller
         ]);
 
         // Urutan alur: penyaluran tidak boleh sebelum tanggal kontrak
-        $tanggalKontrak = Kontrak::query()->whereKey($data['no_kontrak'])->value('tanggal_kontrak');
+        $kontrak = Mitra::nomorAtauGagal($data['no_kontrak']);
+        $tanggalKontrak = $kontrak->tglkontrak;
         if ($tanggalKontrak && Carbon::parse($data['tanggal'])->lt(Carbon::parse($tanggalKontrak)->startOfDay())) {
             return back()->withInput()->withErrors(['tanggal' => 'Tanggal penyaluran tidak boleh sebelum tanggal kontrak ('.Fungsi::tanggal($tanggalKontrak).').']);
         }
@@ -91,10 +96,9 @@ class PenyaluranController extends Controller
             $data['file_bukti'] = $request->file('bukti')->store('penyaluran', config('tjsl.bukti.disk'));
         }
 
-        $kontrak = Kontrak::findOrFail($data['no_kontrak']);
         $penyaluran = Fungsi::salurkan($kontrak, $data, $request->user());
 
-        return redirect()->route('penyaluran')->with('sukses', "Penyaluran {$kontrak->no_kontrak} a.n. {$kontrak->nama_mitra} sebesar "
+        return redirect()->route('penyaluran')->with('sukses', "Penyaluran {$kontrak->no_kontrak} a.n. {$kontrak->nama_peminjam} sebesar "
             .Fungsi::rupiah($penyaluran->jumlah)." berhasil dicatat.");
     }
 

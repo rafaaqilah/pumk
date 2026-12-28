@@ -62,9 +62,9 @@
                     @forelse ($daftar as $i => $b)
                         @php [$k, $p] = [$b['kontrak'], $b['posisi']]; @endphp
                         <tr>
-                            <td>{{ $i + 1 }}</td><td>{{ $k->no_kontrak }}</td><td>{{ $k->nama_mitra }}</td>
+                            <td>{{ $i + 1 }}</td><td>{{ $k->no_kontrak }}</td><td>{{ $k->nama_peminjam }}</td>
                             <td>{{ $k->kabupaten }}, {{ $k->provinsi }}</td><td>{{ $k->sektor }}</td>
-                            <td class="kc-angka">{{ Fungsi::angka($k->angsuran_bulanan) }}</td>
+                            <td class="kc-angka">{{ Fungsi::angka($k->cicilanperbln) }}</td>
                             <td class="kc-angka">{{ Fungsi::angka($p['saldo_pokok']) }}</td>
                             <td class="kc-angka">{{ $p['tunggakan'] ? Fungsi::angka($p['tunggakan']) : '–' }}</td>
                             <td class="kc-angka">{{ $p['telat'] }}</td>

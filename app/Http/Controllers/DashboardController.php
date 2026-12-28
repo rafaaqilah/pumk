@@ -22,18 +22,16 @@ class DashboardController extends Controller
     {
         $hariIni = now()->toDateString();
         $awalBulan = now()->startOfMonth()->toDateString();
-        $akunPiutang = config('tjsl.akun.piutang');
-        $akunJasa = config('tjsl.akun.pendapatan_jasa');
 
         $uangMasuk = Jurnal::query()
             ->where('jenis', 'Angsuran')
             ->whereBetween('tanggal', [$awalBulan, $hariIni])
             ->with('detail')
-            ->orderByDesc('tanggal')->orderByDesc('id')
+            ->orderByDesc('tanggal')->orderByDesc('id_opex')
             ->get();
 
-        $jumlahMasuk = fn ($daftar) => $daftar->sum(fn (Jurnal $j) => $j->detail->sum(fn ($d) => Fungsi::sen($d->debet)));
-        $bagian = fn ($daftar, $kode) => $daftar->sum(fn (Jurnal $j) => $j->detail->where('kode_akun', $kode)->sum(fn ($d) => Fungsi::sen($d->kredit)));
+        $jumlahMasuk = fn ($daftar) => $daftar->sum(fn (Jurnal $j) => Fungsi::bagianJurnal($j)['jumlah']);
+        $bagian = fn ($daftar, $nama) => $daftar->sum(fn (Jurnal $j) => Fungsi::bagianJurnal($j)[$nama]);
 
         $semua = Fungsi::daftarPosisi($hariIni)->filter(fn ($b) => $b['posisi']['disalurkan'] && ! $b['posisi']['lunas']);
 
@@ -53,8 +51,8 @@ class DashboardController extends Controller
             'hariIni' => $uangMasuk->filter(fn ($j) => $j->tanggal->toDateString() === $hariIni),
             'masukHariIni' => $jumlahMasuk($uangMasuk->filter(fn ($j) => $j->tanggal->toDateString() === $hariIni)),
             'masukBulanIni' => $jumlahMasuk($uangMasuk),
-            'pokokBulanIni' => $bagian($uangMasuk, $akunPiutang),
-            'jasaBulanIni' => $bagian($uangMasuk, $akunJasa),
+            'pokokBulanIni' => $bagian($uangMasuk, 'pokok'),
+            'jasaBulanIni' => $bagian($uangMasuk, 'jasa'),
             'transaksiTerakhir' => $uangMasuk->take(8),
             'perKolektibilitas' => $perKolektibilitas,
             'perProvinsi' => $perProvinsi,
@@ -79,7 +77,7 @@ class DashboardController extends Controller
         $angsuran = Jurnal::query()->where('jenis', 'Angsuran')->whereYear('tanggal', $tahun)->with('detail')->get();
         $perBulan = collect(range(1, 12))->mapWithKeys(fn ($b) => [$b => $angsuran
             ->filter(fn ($j) => (int) $j->tanggal->month === $b)
-            ->sum(fn ($j) => $j->detail->sum(fn ($d) => Fungsi::sen($d->debet)))]);
+            ->sum(fn ($j) => Fungsi::bagianJurnal($j)['jumlah'])]);
 
         return [
             'tahun' => $tahun,

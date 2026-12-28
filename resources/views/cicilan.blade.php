@@ -12,17 +12,17 @@
     @endphp
     <div class="mb-6 flex flex-wrap items-center gap-3">
         <x-tombol :href="route('cicilan')" varian="sekunder" ikon="kembali">Kembali ke daftar cicilan</x-tombol>
-        @if ($ubah)<x-status nilai="Menunggu">Mengubah cicilan {{ $ubah->no_bukti }}</x-status>@endif
+        @if ($ubah)<x-status nilai="Menunggu">Mengubah cicilan {{ $ubah->nobukti }}</x-status>@endif
     </div>
 
     {{-- Dua kolom: form di kiri (2/3), ringkasan kontrak di kanan (1/3). Di layar kecil bertumpuk. --}}
     <div class="grid items-start gap-6 xl:grid-cols-3"
-         x-data="entryCicilan('{{ route('cicilan.rincian') }}', {{ Js::from($awal['no_kontrak']) }}, {{ Js::from($awal['jumlah']) }}, {{ Js::from($awal['tanggal']) }}, {{ (int) $ubah?->id }})"
+         x-data="entryCicilan('{{ route('cicilan.rincian') }}', {{ Js::from($awal['no_kontrak']) }}, {{ Js::from($awal['jumlah']) }}, {{ Js::from($awal['tanggal']) }}, {{ (int) $ubah?->id_opex }})"
          x-init="periksa()">
-        <x-kartu :judul="$ubah ? 'Ubah cicilan '.$ubah->no_bukti : 'Entry cicilan'" keterangan="Pembagian otomatis: jasa → pokok tertunggak → angsuran berikutnya → kelebihan bayar" class="xl:col-span-2">
+        <x-kartu :judul="$ubah ? 'Ubah cicilan '.$ubah->nobukti : 'Entry cicilan'" keterangan="Pembagian otomatis: jasa → pokok tertunggak → angsuran berikutnya → kelebihan bayar" class="xl:col-span-2">
             <form method="POST" action="{{ $ubah ? route('cicilan.ubah', $ubah) : route('cicilan.simpan') }}"
                   data-judul="{{ $ubah ? 'Simpan perubahan cicilan?' : 'Simpan cicilan?' }}"
-                  data-konfirmasi="{{ $ubah ? 'Jurnal '.$ubah->no_bukti.' akan dihitung ulang. Kartu piutang, buku besar, neraca saldo, dan laporan ikut berubah.' : 'Cicilan akan langsung dicatat sebagai jurnal angsuran dan masuk kartu piutang. Pastikan kontrak, tanggal, dan jumlah sudah benar.' }}"
+                  data-konfirmasi="{{ $ubah ? 'Jurnal '.$ubah->nobukti.' akan dihitung ulang. Kartu piutang, buku besar, neraca saldo, dan laporan ikut berubah.' : 'Cicilan akan langsung dicatat sebagai jurnal angsuran dan masuk kartu piutang. Pastikan kontrak, tanggal, dan jumlah sudah benar.' }}"
                   x-on:submit="kirim = true" class="space-y-5">
                 @csrf
                 @if ($ubah) @method('PUT') @else <input type="hidden" name="token" value="{{ (string) \Illuminate\Support\Str::uuid() }}"> @endif
@@ -34,7 +34,7 @@
                                class="block min-h-11 w-full rounded-xl border-0 px-3.5 text-sm shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-navy-600">
                         @error('no_kontrak')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
                         <datalist id="daftar-kontrak">
-                            @foreach ($pilihanKontrak as $k)<option value="{{ $k->no_kontrak }}">{{ $k->nama_mitra }} · {{ $k->kabupaten }} · {{ Fungsi::rupiah($k->angsuran_bulanan) }}/bln</option>@endforeach
+                            @foreach ($pilihanKontrak as $k)<option value="{{ $k->no_kontrak }}">{{ $k->nama_peminjam }} · {{ $k->kabupaten }} · {{ Fungsi::rupiah($k->cicilanperbln) }}/bln</option>@endforeach
                         </datalist>
                     </div>
                     <x-field name="tanggal" label="Tanggal bayar" jenis="date" wajib :value="$awal['tanggal']" x-model="tanggal" x-on:change="periksa()" :max="now()->toDateString()" />
@@ -98,9 +98,9 @@
             </x-kartu>
 
             @if ($ubah)
-                <x-kartu judul="Data sebelum diubah" :keterangan="$ubah->no_bukti.' · '.Fungsi::tanggal($ubah->tanggal)">
+                <x-kartu judul="Data sebelum diubah" :keterangan="$ubah->nobukti.' · '.Fungsi::tanggal($ubah->tanggal)">
                     <dl class="space-y-1.5 text-sm">
-                        <div class="flex justify-between"><dt class="text-slate-500">Kontrak</dt><dd class="font-semibold">{{ $ubah->no_kontrak }} · {{ $ubah->kontrak?->nama_mitra }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-slate-500">Kontrak</dt><dd class="font-semibold">{{ $ubah->no_kontrak }} · {{ $ubah->kontrak?->nama_peminjam }}</dd></div>
                         <div class="flex justify-between"><dt class="text-slate-500">Jumlah</dt><dd class="font-semibold tabular-nums">{{ Fungsi::rupiah($bagianLama['jumlah']) }}</dd></div>
                         <div class="flex justify-between"><dt class="text-slate-500">Pokok / jasa</dt><dd class="tabular-nums">{{ Fungsi::angka($bagianLama['pokok']) }} / {{ Fungsi::angka($bagianLama['jasa']) }}</dd></div>
                         @if ($bagianLama['lebih'])<div class="flex justify-between"><dt class="text-slate-500">Lebih bayar</dt><dd class="tabular-nums">{{ Fungsi::angka($bagianLama['lebih']) }}</dd></div>@endif
@@ -129,18 +129,18 @@
                 <tbody>
                     @forelse ($daftarCicilan as $c)
                         <tr>
-                            <td class="whitespace-nowrap">{{ Fungsi::tanggal($c['jurnal']->tanggal) }}</td>
-                            <td class="whitespace-nowrap font-mono text-xs">{{ $c['jurnal']->no_bukti }}</td>
-                            <td><a href="{{ route('kartu-piutang', ['kontrak' => $c['jurnal']->no_kontrak]) }}" class="tautan">{{ $c['jurnal']->no_kontrak }}</a></td>
-                            <td>{{ $c['jurnal']->kontrak?->nama_mitra }}</td>
-                            <td class="text-xs">{{ $c['jurnal']->kontrak?->kabupaten }}</td>
+                            <td class="whitespace-nowrap">{{ Fungsi::tanggal($c['tanggal']) }}</td>
+                            <td class="whitespace-nowrap font-mono text-xs">{{ $c['no_bukti'] ?? '–' }}</td>
+                            <td><a href="{{ route('kartu-piutang', ['kontrak' => $c['no_kontrak']]) }}" class="tautan">{{ $c['no_kontrak'] }}</a></td>
+                            <td>{{ $c['nama'] }}</td>
+                            <td class="text-xs">{{ $c['wilayah'] }}</td>
                             <td class="angka">{{ Fungsi::angka($c['pokok']) }}</td>
                             <td class="angka">{{ Fungsi::angka($c['jasa']) }}</td>
                             <td class="angka">{{ $c['lebih'] ? Fungsi::angka($c['lebih']) : '–' }}</td>
                             <td class="angka font-semibold">{{ Fungsi::angka($c['jumlah']) }}</td>
-                            <td class="text-xs text-slate-500">{{ $c['jurnal']->pembuat?->nama ?? '–' }}</td>
+                            <td class="text-xs text-slate-500">{{ $c['dicatat'] ?? '–' }}</td>
                             @if ($bolehUbah)
-                                <td class="text-right"><x-tombol :href="route('cicilan.edit', $c['jurnal'])" varian="sekunder" kecil ikon="ubah" title="Ubah cicilan {{ $c['jurnal']->no_bukti }}">Edit</x-tombol></td>
+                                <td class="text-right">@if ($c['jurnal']?->bolehDiubah())<x-tombol :href="route('cicilan.edit', $c['jurnal'])" varian="sekunder" kecil ikon="ubah" title="Ubah cicilan {{ $c['jurnal']->nobukti }}">Edit</x-tombol>@else<span class="text-xs text-slate-400">data lama</span>@endif</td>
                             @endif
                         </tr>
                     @empty

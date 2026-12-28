@@ -5,8 +5,9 @@ namespace Database\Seeders;
 use App\Models\Akun;
 use App\Models\Jaminan;
 use App\Models\Konfirmasi;
-use App\Models\Kontrak;
+use App\Models\Mitra;
 use App\Models\Penagihan;
+use App\Models\Penyaluran;
 use App\Models\KritikSaran;
 use App\Models\Proposal;
 use App\Models\Survei;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Support\Fungsi;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -27,6 +29,13 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Seeder ini berisi data contoh. Jangan pernah dijalankan pada database yang berisi data perusahaan.
+        if (Mitra::query()->count() > 100) {
+            $this->command?->error('Database ini berisi data perusahaan. Data contoh TIDAK ditambahkan.');
+
+            return;
+        }
+
         $sandi = Hash::make((string) env('SEED_PASSWORD', 'Ilustrasi#2026'));
 
         // 1. Pengguna Tim TJSL
@@ -47,33 +56,43 @@ class DatabaseSeeder extends Seeder
 
         // 2. Daftar akun (nama sesuai laporan manajemen, kode ILUSTRASI)
         foreach ([
-            ['1-101', 'Kas', 'Aset Lancar', 'D', true],
-            ['1-102', 'Bank Mandiri', 'Aset Lancar', 'D', true],
-            ['1-103', 'Bank BRI', 'Aset Lancar', 'D', true],
-            ['1-201', 'Piutang Pinjaman Mitra Binaan', 'Aset Lancar', 'D', false],
-            ['1-202', 'Alokasi Penyisihan Piutang Pinjaman Mitra Binaan', 'Aset Lancar', 'K', false],
-            ['1-301', 'Inventaris dan Peralatan', 'Aset Tetap', 'D', false],
-            ['1-302', 'Akumulasi Penyusutan Inventaris dan Peralatan', 'Aset Tetap', 'K', false],
-            ['1-401', 'Piutang Bermasalah', 'Aset Lain-lain', 'D', false],
-            ['1-402', 'Alokasi Penyisihan Piutang Bermasalah', 'Aset Lain-lain', 'K', false],
-            ['2-101', 'Kelebihan Pembayaran Angsuran', 'Liabilitas Jangka Pendek', 'K', false],
-            ['2-102', 'Angsuran Belum Teridentifikasi', 'Liabilitas Jangka Pendek', 'K', false],
-            ['2-201', 'Kewajiban Jangka Panjang', 'Liabilitas Jangka Panjang', 'K', false],
-            ['3-101', 'Aset Neto Terikat', 'Aset Neto', 'K', false],
-            ['3-102', 'Aset Neto Tidak Terikat', 'Aset Neto', 'K', false],
-            ['4-101', 'Jasa Administrasi Pinjaman', 'Pendapatan', 'K', false],
-            ['4-102', 'Pendapatan Bunga / Jasa Giro', 'Pendapatan', 'K', false],
-            ['4-103', 'Pendapatan Lain-lain', 'Pendapatan', 'K', false],
-            ['5-101', 'Dana Pembinaan Kemitraan', 'Beban', 'D', false],
-            ['5-102', 'Dana Bina Lingkungan', 'Beban', 'D', false],
-            ['5-103', 'Beban Administrasi dan Umum', 'Beban', 'D', false],
-            ['5-104', 'Beban Penyusutan Aktiva Tetap', 'Beban', 'D', false],
-            ['5-105', 'Beban Pemeliharaan', 'Beban', 'D', false],
-            ['5-106', 'Beban Penyisihan Piutang', 'Beban', 'D', false],
-            ['5-107', 'Beban dan Pengeluaran Lainnya', 'Beban', 'D', false],
+            ['101010101', 'Kas', 'Aset Lancar', 'D', true],
+            ['101010201', 'Bank Mandiri', 'Aset Lancar', 'D', true],
+            ['101010204', 'Bank BRI', 'Aset Lancar', 'D', true],
+            ['101060000', 'Piutang Pinjaman Mitra Binaan', 'Aset Lancar', 'D', false],
+            ['101070000', 'Alokasi Penyisihan Piutang Pinjaman Mitra Binaan', 'Aset Lancar', 'K', false],
+            ['102010201', 'Inventaris dan Peralatan', 'Aset Tetap', 'D', false],
+            ['102020201', 'Akumulasi Penyusutan Inventaris dan Peralatan', 'Aset Tetap', 'K', false],
+            ['103040000', 'Piutang Bermasalah', 'Aset Lain-lain', 'D', false],
+            ['103050000', 'Alokasi Penyisihan Piutang Bermasalah', 'Aset Lain-lain', 'K', false],
+            ['201040000', 'Kelebihan Pembayaran Angsuran', 'Liabilitas Jangka Pendek', 'K', false],
+            ['201050000', 'Angsuran Belum Teridentifikasi', 'Liabilitas Jangka Pendek', 'K', false],
+            ['202010000', 'Kewajiban Jangka Panjang', 'Liabilitas Jangka Panjang', 'K', false],
+            ['400000001', 'Aset Neto Terikat', 'Aset Neto', 'K', false],
+            ['400000000', 'Aset Neto Tidak Terikat', 'Aset Neto', 'K', false],
+            ['403010100', 'Jasa Administrasi Pinjaman', 'Pendapatan', 'K', false],
+            ['403020100', 'Pendapatan Bunga / Jasa Giro', 'Pendapatan', 'K', false],
+            ['403030400', 'Pendapatan Lain-lain', 'Pendapatan', 'K', false],
+            ['404010000', 'Dana Pembinaan Kemitraan', 'Beban', 'D', false],
+            ['404020400', 'Dana Bina Lingkungan', 'Beban', 'D', false],
+            ['407010000', 'Beban Administrasi dan Umum', 'Beban', 'D', false],
+            ['410010000', 'Beban Penyusutan Aktiva Tetap', 'Beban', 'D', false],
+            ['408010000', 'Beban Pemeliharaan', 'Beban', 'D', false],
+            ['411000000', 'Beban Penyisihan Piutang', 'Beban', 'D', false],
+            ['412020400', 'Beban dan Pengeluaran Lainnya', 'Beban', 'D', false],
         ] as [$kode, $nama, $golongan, $posisi, $kas]) {
-            Akun::create(compact('kode', 'nama', 'golongan', 'posisi', 'kas') + ['aktif' => true]);
+            // Akun yang di PKBL dipecah per sektor dibuat untuk ke-8 sektornya
+            $anggota = [];
+            foreach (config('tjsl.sektor') as $sektor) {
+                foreach ([true, false] as $debet) {
+                    $anggota[Fungsi::akunPosting($kode, $sektor, $debet)] = $nama.' - Sektor '.$sektor;
+                }
+            }
+            foreach (count($anggota) > 1 ? $anggota : [$kode => $nama] as $korek => $deskripsi) {
+                Akun::create(['korek' => (string) $korek, 'deskripsiAkun' => $deskripsi, 'golongan' => $golongan, 'posisi' => $posisi, 'kas' => $kas, 'aktif' => true]);
+            }
         }
+        DB::table('kodebank')->insertOrIgnore(['bank' => 'Bank BRI', 'bankAccount' => '1']);
 
         $hariIni = now()->startOfDay();
         $awal = $hariIni->copy()->subMonths(24)->startOfYear()->toDateString();
@@ -81,7 +100,7 @@ class DatabaseSeeder extends Seeder
         // 3. Saldo awal dana program (ILUSTRASI)
         Fungsi::simpanJurnal(
             ['tanggal' => $awal, 'jenis' => 'Saldo Awal', 'keterangan' => 'Saldo awal dana program PUMK (ILUSTRASI)', 'otomatis' => false],
-            [['1-101', Fungsi::sen(5_000_000), 0], ['1-102', Fungsi::sen(50_000_000), 0], ['1-103', Fungsi::sen(500_000_000), 0], ['3-102', 0, Fungsi::sen(555_000_000)]],
+            [['101010101', Fungsi::sen(5_000_000), 0], ['101010201', Fungsi::sen(50_000_000), 0], ['101010204', Fungsi::sen(500_000_000), 0], ['400000000', 0, Fungsi::sen(555_000_000)]],
             $akt,
         );
 
@@ -102,7 +121,7 @@ class DatabaseSeeder extends Seeder
         foreach ($daftar as [$no, $nama, $usaha, $provinsi, $kabupaten, $sektor, $pinjaman, $lama, $bulanLalu, $dibayar]) {
             $mulaiCicil = $hariIni->copy()->subMonthsNoOverflow($bulanLalu)->addDays(5);
             $kontrak = $this->buatKontrak($no, $nama, $usaha, $provinsi, $kabupaten, $sektor, $pinjaman, $lama, $mulaiCicil);
-            Fungsi::salurkan($kontrak, ['tanggal' => $mulaiCicil->copy()->subMonth()->toDateString(), 'rekening_sumber' => '1-103',
+            Fungsi::salurkan($kontrak, ['tanggal' => $mulaiCicil->copy()->subMonth()->toDateString(), 'rekening_sumber' => '101010204',
                 'bank_tujuan' => 'BRI', 'atas_nama' => $nama, 'no_referensi' => 'ILUSTRASI-TRF-'.$no], $akt);
 
             foreach (Fungsi::jadwal($kontrak) as $angsuran) {
@@ -113,12 +132,12 @@ class DatabaseSeeder extends Seeder
                 if ($tanggalBayar->gt($hariIni)) {
                     $tanggalBayar = $hariIni->copy();
                 }
-                Fungsi::catatCicilan($kontrak, $tanggalBayar->toDateString(), $angsuran['pokok'] + $angsuran['jasa'], '1-103',
+                Fungsi::catatCicilan($kontrak, $tanggalBayar->toDateString(), $angsuran['pokok'] + $angsuran['jasa'], '101010204',
                     null, "seed:{$no}:{$angsuran['ke']}", $ops);
             }
 
             Jaminan::create([
-                'no_kontrak' => $no, 'jenis' => 'BPKB Motor', 'nomor_dokumen' => 'ILUSTRASI-'.$no,
+                'id_mitra' => $kontrak->id, 'jenis' => 'BPKB Motor', 'nomor_dokumen' => 'ILUSTRASI-'.$no,
                 'atas_nama' => $nama, 'nilai_taksiran' => Fungsi::desimal(Fungsi::sen($pinjaman)),
                 'tanggal_terima' => $mulaiCicil->copy()->subMonth()->toDateString(),
             ]);
@@ -127,10 +146,11 @@ class DatabaseSeeder extends Seeder
         // 5. Kontrak lama hasil migrasi: saldo awal piutang lewat jurnal Saldo Awal
         $lama = $this->buatKontrak('5990', 'Kurniasih', 'Kerajinan Bambu Kurnia', 'Jawa Barat', 'Kab. Tasikmalaya', 'Industri',
             30_000_000, 36, Carbon::parse($awal)->subMonths(30));
-        $lama->update(['jasa_dibayar_awal' => '2000000.00', 'catatan' => 'Migrasi dari data lama (ILUSTRASI)']);
+        $lama->update(['angjasa' => '2000000.00', 'angpokok' => '12000000.00', 'catatan' => 'Migrasi dari data lama (ILUSTRASI)']);
+        Penyaluran::create(['id_mitra' => $lama->id, 'tanggal' => $awal, 'keterangan' => 'Data lama']);
         Fungsi::simpanJurnal(
-            ['tanggal' => $awal, 'jenis' => 'Saldo Awal', 'no_kontrak' => '5990', 'keterangan' => 'Saldo awal piutang kontrak 5990 (ILUSTRASI)'],
-            [['1-201', Fungsi::sen(18_000_000), 0], ['3-102', 0, Fungsi::sen(18_000_000)]],
+            ['tanggal' => $awal, 'jenis' => 'Saldo Awal', 'sektor' => 'Industri', 'keterangan' => 'Saldo awal piutang kontrak 5990 (ILUSTRASI)'],
+            [['101060000', Fungsi::sen(18_000_000), 0], ['400000000', 0, Fungsi::sen(18_000_000)]],
             $akt,
         );
 
@@ -166,35 +186,35 @@ class DatabaseSeeder extends Seeder
         foreach ([3, 2, 1] as $bulanLalu) {
             $tanggal = $hariIni->copy()->subMonthsNoOverflow($bulanLalu)->endOfMonth()->toDateString();
             Fungsi::simpanJurnal(['tanggal' => $tanggal, 'jenis' => 'Pendapatan', 'keterangan' => 'Jasa giro Bank BRI (ILUSTRASI)', 'referensi' => "seed:giro:{$bulanLalu}"],
-                [['1-103', Fungsi::sen(350_000), 0], ['4-102', 0, Fungsi::sen(350_000)]], $akt);
+                [['101010204', Fungsi::sen(350_000), 0], ['403020100', 0, Fungsi::sen(350_000)]], $akt);
             Fungsi::simpanJurnal(['tanggal' => $tanggal, 'jenis' => 'Beban', 'keterangan' => 'Biaya administrasi bank (ILUSTRASI)', 'referensi' => "seed:adm:{$bulanLalu}"],
-                [['5-103', Fungsi::sen(75_000), 0], ['1-103', 0, Fungsi::sen(75_000)]], $akt);
+                [['407010000', Fungsi::sen(75_000), 0], ['101010204', 0, Fungsi::sen(75_000)]], $akt);
         }
 
         // 8. Penyisihan piutang (ILUSTRASI) dan catatan penagihan
         Fungsi::simpanPenyisihan($hariIni->copy()->subMonthNoOverflow()->endOfMonth()->toDateString(),
             ['Industri' => Fungsi::sen(1_200_000), 'Pertanian' => Fungsi::sen(1_500_000), 'Jasa' => Fungsi::sen(800_000)], $akt);
         foreach ([['6005', 'WhatsApp', 40, 'Belum dibalas'], ['6005', 'Telepon', 12, 'Mitra janji bayar akhir bulan'], ['6004', 'WhatsApp', 5, 'Dibaca, belum dibalas'], ['6002', 'WhatsApp', 2, 'Akan transfer minggu ini']] as [$no, $cara, $hariLalu, $hasil]) {
-            $posisi = Fungsi::posisi(Kontrak::find($no), $hariIni->copy()->subDays($hariLalu)->toDateString());
-            Penagihan::create(['no_kontrak' => $no, 'tanggal' => $hariIni->copy()->subDays($hariLalu)->toDateString(), 'cara' => $cara,
+            $posisi = Fungsi::posisi(Mitra::nomor($no), $hariIni->copy()->subDays($hariLalu)->toDateString());
+            Penagihan::create(['id_mitra' => Mitra::nomor($no)->id, 'tanggal' => $hariIni->copy()->subDays($hariLalu)->toDateString(), 'cara' => $cara,
                 'tunggakan' => Fungsi::desimal($posisi['tunggakan']), 'telat' => $posisi['telat'], 'kolektibilitas' => $posisi['kolektibilitas'],
                 'hasil' => $hasil.' (ILUSTRASI)', 'dibuat_oleh' => $ops->id]);
         }
-        $posisi = Fungsi::posisi(Kontrak::find('6005'), $hariIni->copy()->subDays(30)->toDateString());
-        Penagihan::create(['no_kontrak' => '6005', 'tanggal' => $hariIni->copy()->subDays(30)->toDateString(), 'cara' => 'Surat',
+        $posisi = Fungsi::posisi(Mitra::nomor('6005'), $hariIni->copy()->subDays(30)->toDateString());
+        Penagihan::create(['id_mitra' => Mitra::nomor('6005')->id, 'tanggal' => $hariIni->copy()->subDays(30)->toDateString(), 'cara' => 'Surat',
             'nomor_surat' => 'ST-'.$hariIni->copy()->subDays(30)->format('Y/m').'/001', 'surat_ke' => 1,
             'tunggakan' => Fungsi::desimal($posisi['tunggakan']), 'telat' => $posisi['telat'], 'kolektibilitas' => $posisi['kolektibilitas'], 'dibuat_oleh' => $ops->id]);
 
         // 9. Akun Mitra, konfirmasi menunggu verifikasi, kritik & saran
         foreach (['6001', '6002', '6004'] as $no) {
-            $kontrak = Kontrak::find($no);
-            $mitra = User::create(['nama' => $kontrak->nama_mitra, 'username' => $no, 'password' => $sandi, 'peran' => User::MITRA,
-                'no_kontrak' => $no, 'aktif' => true, 'harus_ganti_password' => true]);
+            $kontrak = Mitra::nomor($no);
+            $mitra = User::create(['nama' => $kontrak->nama_peminjam, 'username' => $no, 'password' => $sandi, 'peran' => User::MITRA,
+                'id_mitra' => $kontrak->id, 'aktif' => true, 'harus_ganti_password' => true]);
             if ($no === '6002') {
                 Storage::disk(config('tjsl.bukti.disk'))->put('contoh-bukti-6002.png', base64_decode(
                     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII='));
                 Konfirmasi::create(['id_user' => $mitra->id, 'angsuran_ke' => 7, 'bank_pengirim' => 'BRI', 'catatan' => 'Transfer angsuran (ILUSTRASI)', 'tanggal_bayar' => $hariIni->copy()->subDay()->toDateString(),
-                    'jumlah' => $kontrak->angsuran_bulanan, 'nama_pengirim' => $kontrak->nama_mitra,
+                    'jumlah' => $kontrak->cicilanperbln, 'nama_pengirim' => $kontrak->nama_peminjam,
                     'file_bukti' => 'contoh-bukti-6002.png', 'status' => 'Menunggu', 'token' => (string) Str::uuid()]);
             }
             if ($no === '6001') {
@@ -203,22 +223,22 @@ class DatabaseSeeder extends Seeder
         }
     }
 
-    private function buatKontrak(string $no, string $nama, string $usaha, string $provinsi, string $kabupaten, string $sektor, int $pinjaman, int $lama, Carbon $mulaiCicil): Kontrak
+    private function buatKontrak(string $no, string $nama, string $usaha, string $provinsi, string $kabupaten, string $sektor, int $pinjaman, int $lama, Carbon $mulaiCicil): Mitra
     {
         $pinjamanSen = Fungsi::sen($pinjaman);
         $jasa = Fungsi::hitungJasa($pinjamanSen, 6, $lama);
 
-        return Kontrak::create([
+        return Mitra::create([
             'no_kontrak' => $no, 'nama_mitra' => $nama, 'nama_usaha' => $usaha.' (Ilustrasi)',
             'no_telp' => '0800-0000-'.$no, 'alamat' => 'Alamat ilustrasi, '.$kabupaten,
             'provinsi' => $provinsi, 'kabupaten' => $kabupaten, 'sektor' => $sektor,
             'tanggal_kontrak' => $mulaiCicil->copy()->subMonth()->toDateString(),
             'mulai_cicil' => $mulaiCicil->toDateString(),
             'lama_bulan' => $lama,
-            'pinjaman' => Fungsi::desimal($pinjamanSen),
-            'persen_jasa' => '6.00',
-            'jasa' => Fungsi::desimal($jasa),
-            'angsuran_bulanan' => Fungsi::desimal(Fungsi::angsuranBulanan($pinjamanSen, $jasa, $lama)),
+            'pinjpokok' => Fungsi::desimal($pinjamanSen),
+            'persen_jasa' => 6,
+            'pinjjasa' => Fungsi::desimal($jasa),
+            'cicilanperbln' => Fungsi::desimal(Fungsi::angsuranBulanan($pinjamanSen, $jasa, $lama)),
             'no_briva' => '88888'.str_pad($no, 8, '0', STR_PAD_LEFT),
             'status' => 'Aktif',
         ]);

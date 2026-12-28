@@ -30,4 +30,4 @@
     </table>
 </div>
 <p class="mt-3 text-sm">Efektivitas = Jumlah Dana Yang Disalurkan ÷ Jumlah Dana Tersedia = {{ $n($data['jumlah_disalurkan']) }} ÷ {{ $n($data['jumlah_tersedia']) }} = <strong>{{ $p($data['persen_efektivitas']) }}%</strong> · <strong>SKOR {{ $data['skor_efektivitas'] }}</strong></p>
-<p class="mt-1 text-xs text-slate-500">Tabel skor di config/tjsl.php (skor_kolektibilitas, skor_efektivitas) · [ISI: konfirmasi tabel skor resmi]</p>
+<p class="mt-1 text-xs text-slate-500 {{ ($data['arsip'] ?? false) ? 'hidden' : '' }}">Tabel skor di config/tjsl.php (skor_kolektibilitas, skor_efektivitas) · [ISI: konfirmasi tabel skor resmi]</p>

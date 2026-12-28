@@ -7,12 +7,12 @@
                 <p class="text-sm text-slate-500">Semua kontrak aktif sudah tercatat penyalurannya. Kontrak baru dibuat di menu <a href="{{ route('kontrak') }}" class="tautan">Kontrak</a>.</p>
             @else
                 <form method="POST" action="{{ route('penyaluran.simpan') }}" enctype="multipart/form-data" data-judul="Simpan penyaluran?" data-konfirmasi="Penyaluran akan langsung dijurnal (Piutang Mitra Binaan / Bank). Satu kontrak hanya bisa disalurkan sekali." class="grid gap-4 md:grid-cols-2 xl:grid-cols-4"
-                      x-data="{ kirim: false, kontrak: {{ Js::from(old('no_kontrak', $pilihKontrak)) }}, data: {{ Js::from($belumDisalurkan->mapWithKeys(fn ($k) => [$k->no_kontrak => ['nama' => $k->nama_mitra, 'pinjaman' => Fungsi::rupiah($k->pinjaman)]])) }} }"
+                      x-data="{ kirim: false, kontrak: {{ Js::from(old('no_kontrak', $pilihKontrak)) }}, data: {{ Js::from($belumDisalurkan->mapWithKeys(fn ($k) => [$k->no_kontrak => ['nama' => $k->nama_peminjam, 'pinjaman' => Fungsi::rupiah($k->pinjpokok)]])) }} }"
                       x-on:submit="kirim = true">
                     @csrf
                     <x-field name="no_kontrak" label="Kontrak" jenis="select" wajib x-model="kontrak" class="md:col-span-2" data-cari="Cari nomor kontrak, nama, wilayah…"
-                        :opsi="$belumDisalurkan->mapWithKeys(fn ($k) => [$k->no_kontrak => $k->no_kontrak.' · '.$k->nama_mitra.' · '.$k->kabupaten.' · '.Fungsi::rupiah($k->pinjaman)])->all()"
-                        :data-opsi="$belumDisalurkan->mapWithKeys(fn ($k) => [$k->no_kontrak => ['data-tanggal' => $k->tanggal_kontrak->toDateString()]])->all()" :value="$pilihKontrak" />
+                        :opsi="$belumDisalurkan->mapWithKeys(fn ($k) => [$k->no_kontrak => $k->no_kontrak.' · '.$k->nama_peminjam.' · '.$k->kabupaten.' · '.Fungsi::rupiah($k->pinjpokok)])->all()"
+                        :data-opsi="$belumDisalurkan->mapWithKeys(fn ($k) => [$k->no_kontrak => ['data-tanggal' => $k->tglkontrak->toDateString()]])->all()" :value="$pilihKontrak" />
                     <div class="rounded-xl bg-slate-50 p-3 text-sm md:col-span-2">
                         <p class="text-slate-500">Jumlah disalurkan (sesuai kontrak)</p>
                         <p class="text-lg font-bold tabular-nums text-navy-800" x-text="data[kontrak]?.pinjaman ?? '–'"></p>
@@ -74,7 +74,7 @@
                         <tr>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($d->tanggal) }}</td>
                             <td class="font-semibold"><a class="tautan" href="{{ route('penyaluran.lihat', $d) }}">{{ $d->no_kontrak }}</a></td>
-                            <td style="min-width: 160px"><a href="{{ route('penyaluran.lihat', $d) }}" class="rp-utama hover:underline">{{ $d->kontrak->nama_mitra }}</a><p class="rp-sub">{{ $d->kontrak->sektor }}</p></td>
+                            <td style="min-width: 160px"><a href="{{ route('penyaluran.lihat', $d) }}" class="rp-utama hover:underline">{{ $d->kontrak->nama_peminjam }}</a><p class="rp-sub">{{ $d->kontrak->sektor }}</p></td>
                             <td>{{ $d->kontrak->kabupaten }}<p class="rp-sub">{{ $d->kontrak->provinsi }}</p></td>
                             <td class="angka font-semibold">{{ Fungsi::angka($d->jumlah) }}</td>
                             <td class="aksi"><a href="{{ route('penyaluran.lihat', $d) }}" class="tautan text-xs">Lihat</a></td>

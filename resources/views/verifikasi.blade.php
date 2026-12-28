@@ -8,7 +8,7 @@
 
     @if ($lihat)
         @php $kontrak = $lihat->pengguna?->kontrak; @endphp
-        <x-kartu :judul="'Konfirmasi #'.$lihat->id.' · '.($kontrak?->no_kontrak ?? '-').' '.($kontrak?->nama_mitra ?? '')" :keterangan="'Dikirim '.Fungsi::tanggal($lihat->created_at, 'd M Y H:i')" class="mb-6">
+        <x-kartu :judul="'Konfirmasi #'.$lihat->id.' · '.($kontrak?->no_kontrak ?? '-').' '.($kontrak?->nama_peminjam ?? '')" :keterangan="'Dikirim '.Fungsi::tanggal($lihat->created_at, 'd M Y H:i')" class="mb-6">
             <div class="grid gap-6 lg:grid-cols-2">
                 <div>
                     <dl class="grid grid-cols-2 gap-3 text-sm">
@@ -27,7 +27,7 @@
                         <p class="mt-4 rounded-xl bg-slate-50 p-3 text-sm">Bila diterima: jasa <strong>{{ Fungsi::rupiah($rincian['jasa']) }}</strong>, pokok <strong>{{ Fungsi::rupiah($rincian['pokok']) }}</strong>@if ($rincian['lebih']), kelebihan <strong>{{ Fungsi::rupiah($rincian['lebih']) }}</strong>@endif.</p>
                     @endif
                     @if ($lihat->status === 'Ditolak')<p class="mt-4 rounded-xl bg-inti-50 p-3 text-sm text-inti-700">Alasan: {{ $lihat->alasan_tolak }}</p>@endif
-                    @if ($lihat->jurnal)<p class="mt-4 text-sm">Jurnal: <span class="font-mono">{{ $lihat->jurnal->no_bukti }}</span></p>@endif
+                    @if ($lihat->jurnal)<p class="mt-4 text-sm">Jurnal: <span class="font-mono">{{ $lihat->jurnal->nobukti }}</span></p>@endif
 
                     @if ($ops && $lihat->status === 'Menunggu')
                         <div class="mt-6 space-y-4">
@@ -65,7 +65,7 @@
                         <tr @class(['bg-navy-50/60' => $lihat?->id === $k->id])>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($k->created_at, 'd M Y H:i') }}</td>
                             <td class="font-semibold">{{ $k->pengguna?->no_kontrak }}</td>
-                            <td>{{ $k->pengguna?->kontrak?->nama_mitra }}</td>
+                            <td>{{ $k->pengguna?->kontrak?->nama_peminjam }}</td>
                             <td>{{ $k->angsuran_ke ?? '–' }}</td>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($k->tanggal_bayar) }}</td>
                             <td class="angka font-semibold">{{ Fungsi::angka($k->jumlah) }}</td>

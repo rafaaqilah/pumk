@@ -14,9 +14,10 @@ return new class extends Migration
             $table->string('username', 50)->unique();
             $table->string('password');
             $table->string('peran', 30)->index();
-            $table->string('no_kontrak', 30)->nullable()->unique();
+            $table->integer('id_mitra')->nullable()->unique(); // akun Mitra Binaan: mitra.id
             $table->boolean('aktif')->default(true);
             $table->boolean('harus_ganti_password')->default(true);
+            $table->text('sandi_sementara')->nullable();
             $table->rememberToken();
             $table->timestamps();
         });

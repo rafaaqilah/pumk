@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Kontrak;
+use App\Models\Mitra;
 use App\Support\Fungsi;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -29,7 +29,7 @@ class KartuPiutangController extends Controller
         $tanggal = $filter['tanggal'] ?? now()->toDateString();
 
         if (! empty($filter['kontrak'])) {
-            $kontrak = Kontrak::with(['jaminan', 'penagihan'])->findOrFail($filter['kontrak']);
+            $kontrak = Mitra::nomorAtauGagal($filter['kontrak'])->load(['daftarJaminan', 'penagihan', 'proposal']);
             if ($request->query('unduh') === 'excel') {
                 return $this->excelKartu(Fungsi::kartuPiutang($kontrak, $tanggal), $tanggal);
             }
@@ -41,17 +41,17 @@ class KartuPiutangController extends Controller
             ]);
         }
 
-        $daftar = Fungsi::daftarPosisi($tanggal, $filter);
+        $daftar = Fungsi::daftarPosisi($tanggal, $filter + ['termasuk_hapus_buku' => true]);
         if ($request->query('unduh') === 'excel') {
             return Fungsi::excel('Daftar Kartu Piutang '.$tanggal, [[
                 'nama' => 'Kartu Piutang',
                 'judul' => ['DAFTAR PIUTANG MITRA BINAAN', 'Per '.Fungsi::tanggal($tanggal, 'd F Y').' · Unit TJSL PT INTI (Persero)'],
                 'kolom' => ['NK', 'Nama', 'Usaha', 'Kabupaten/kota', 'Provinsi', 'Sektor', 'Thn', 'Mulai cicil', 'Pinjaman pokok', 'Pinjaman jasa', 'Angsuran pokok', 'Angsuran jasa', 'Saldo pokok', 'Saldo jasa', 'Saldo jumlah', 'Tunggakan', 'Telat (hari)', 'Kolektibilitas', 'Telepon'],
-                'baris' => $daftar->map(fn ($b) => [$b['kontrak']->no_kontrak, $b['kontrak']->nama_mitra, $b['kontrak']->nama_usaha, $b['kontrak']->kabupaten, $b['kontrak']->provinsi,
-                    $b['kontrak']->sektor, $b['kontrak']->tanggal_kontrak->year, $b['kontrak']->mulai_cicil->format('d/m/Y'),
+                'baris' => $daftar->map(fn ($b) => [$b['kontrak']->no_kontrak, $b['kontrak']->nama_peminjam, $b['kontrak']->namaPerusahaan, $b['kontrak']->kabupaten, $b['kontrak']->provinsi,
+                    $b['kontrak']->sektor, $b['kontrak']->tglkontrak->year, $b['kontrak']->startcicil->format('d/m/Y'),
                     Fungsi::rp($b['posisi']['pinjaman_pokok']), Fungsi::rp($b['posisi']['pinjaman_jasa']), Fungsi::rp($b['posisi']['angsuran_pokok']), Fungsi::rp($b['posisi']['angsuran_jasa']),
                     Fungsi::rp($b['posisi']['saldo_pokok']), Fungsi::rp($b['posisi']['saldo_jasa']), Fungsi::rp($b['posisi']['saldo_jumlah']), Fungsi::rp($b['posisi']['tunggakan']),
-                    $b['posisi']['telat'], $b['posisi']['kolektibilitas'], (string) $b['kontrak']->no_telp])->all(),
+                    $b['posisi']['telat'], $b['posisi']['kolektibilitas'], trim((string) $b['kontrak']->hp)])->all(),
             ]]);
         }
 
@@ -70,7 +70,7 @@ class KartuPiutangController extends Controller
     {
         [$k, $p] = [$kartu['kontrak'], $kartu['posisi']];
         $rp = fn (int $sen) => Fungsi::rp($sen);
-        $judul = ['KARTU PIUTANG MITRA BINAAN', "{$k->no_kontrak} · {$k->nama_mitra} · {$k->kabupaten}, {$k->provinsi}", 'Posisi per '.Fungsi::tanggal($tanggal, 'd F Y')];
+        $judul = ['KARTU PIUTANG MITRA BINAAN', "{$k->no_kontrak} · {$k->nama_peminjam} · {$k->kabupaten}, {$k->provinsi}", 'Posisi per '.Fungsi::tanggal($tanggal, 'd F Y')];
 
         return Fungsi::excel("Kartu Piutang {$k->no_kontrak} {$tanggal}", [
             ['nama' => 'Ringkasan', 'judul' => $judul, 'kolom' => ['Uraian', 'Pokok', 'Jasa', 'Jumlah'], 'baris' => [
@@ -79,11 +79,11 @@ class KartuPiutangController extends Controller
                 ['sel' => ['Saldo', $rp($p['saldo_pokok']), $rp($p['saldo_jasa']), $rp($p['saldo_jumlah'])], 'gaya' => 'total'],
                 ['Tunggakan', null, null, $rp($p['tunggakan'])],
                 ['Kolektibilitas', $p['kolektibilitas'], 'Telat (hari)', $p['telat']],
-                ['Sektor', $k->sektor, 'Angsuran/bulan', $rp(Fungsi::sen($k->angsuran_bulanan))],
-                ['Mulai cicil', $k->mulai_cicil->format('d/m/Y'), 'Lama (bulan)', $k->lama_bulan],
+                ['Sektor', $k->sektor, 'Angsuran/bulan', $rp(Fungsi::sen($k->cicilanperbln))],
+                ['Mulai cicil', $k->startcicil->format('d/m/Y'), 'Lama (bulan)', $k->lama_pinjam],
             ], 'lebar' => [22, 18, 18, 18]],
             ['nama' => 'Riwayat', 'judul' => $judul, 'kolom' => ['Tanggal', 'No bukti', 'Jenis', 'Pinjaman', 'Bayar pokok', 'Bayar jasa', 'Lebih bayar', 'Saldo pokok', 'Saldo jasa'],
-                'baris' => $kartu['riwayat']->map(fn ($r) => [$r['jurnal']->tanggal->format('d/m/Y'), $r['jurnal']->no_bukti, $r['jurnal']->jenis,
+                'baris' => $kartu['riwayat']->map(fn ($r) => [$r['jurnal']->tanggal->format('d/m/Y'), (string) $r['jurnal']->nobukti, $r['jurnal']->jenis,
                     $rp($r['tambah_pokok']), $rp($r['bayar_pokok']), $rp($r['bayar_jasa']), $rp($r['lebih']), $rp($r['saldo_pokok']), $rp($r['saldo_jasa'])])->all()],
             ['nama' => 'Jadwal', 'judul' => $judul, 'kolom' => ['Ke', 'Jatuh tempo', 'Pokok', 'Jasa', 'Jumlah', 'Terbayar', 'Status'],
                 'baris' => array_map(fn ($a) => [$a['ke'], $a['jatuh_tempo']->format('d/m/Y'), $rp($a['pokok']), $rp($a['jasa']), $rp($a['pokok'] + $a['jasa']), $rp($a['terbayar']), $a['status']], $kartu['jadwal'])],

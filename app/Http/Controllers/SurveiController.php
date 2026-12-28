@@ -67,7 +67,7 @@ class SurveiController extends Controller
     public function simpan(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'id_proposal' => ['required', Rule::exists('proposal', 'id')->whereIn('status', ['Diajukan', 'Disurvei'])],
+            'id_proposal' => ['required', Rule::exists('proposal_mitra', 'id')->whereIn('status', ['Diajukan', 'Disurvei'])],
             'tanggal' => ['required', 'date', 'before_or_equal:today'],
             'petugas' => ['required', 'string', 'max:100'],
             'petugas_2' => ['nullable', 'string', 'max:100', 'different:petugas'],

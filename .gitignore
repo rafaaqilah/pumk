@@ -26,3 +26,7 @@ Thumbs.db
 # Arsip zip lama (tidak ikut ke GitHub)
 *.zip
 /storage/*.tgz
+
+# File database berisi data pribadi mitra (jangan ikut ke GitHub)
+/storage/*.sql
+/storage/*.sql/

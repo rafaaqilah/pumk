@@ -64,16 +64,16 @@
                         @php [$k, $p] = [$b['kontrak'], $b['posisi']]; @endphp
                         <tr>
                             <td><a class="tautan" href="{{ route('kolektibilitas.lihat', ['kontrak' => $k->no_kontrak, 'tanggal' => $tanggal]) }}">{{ $k->no_kontrak }}</a></td>
-                            <td style="min-width: 150px"><a href="{{ route('kolektibilitas.lihat', ['kontrak' => $k->no_kontrak, 'tanggal' => $tanggal]) }}" class="rp-utama hover:underline">{{ $k->nama_mitra }}</a></td>
+                            <td style="min-width: 150px"><a href="{{ route('kolektibilitas.lihat', ['kontrak' => $k->no_kontrak, 'tanggal' => $tanggal]) }}" class="rp-utama hover:underline">{{ $k->nama_peminjam }}</a></td>
                             <td>{{ $k->kabupaten }}<p class="text-xs text-slate-500">{{ $k->provinsi }}</p></td>
                             <td>{{ $k->sektor }}</td>
-                            <td class="angka">{{ Fungsi::angka($k->angsuran_bulanan) }}</td>
+                            <td class="angka">{{ Fungsi::angka($k->cicilanperbln) }}</td>
                             <td class="angka">{{ Fungsi::angka($p['saldo_pokok']) }}</td>
                             <td class="angka text-inti-700">{{ $p['tunggakan'] ? Fungsi::angka($p['tunggakan']) : '–' }}</td>
                             <td class="angka">{{ $p['bulan_tunggak'] ?: '–' }}</td>
                             <td class="angka font-semibold">{{ $p['telat'] }}</td>
                             <td><x-status :nilai="$p['kolektibilitas']" /></td>
-                            <td class="whitespace-nowrap text-xs">{{ $k->no_telp ?: '–' }}</td>
+                            <td class="whitespace-nowrap text-xs">{{ $k->hp ?: '–' }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="11" class="py-10 text-center text-slate-500">Tidak ada piutang berjalan pada filter ini.</td></tr>

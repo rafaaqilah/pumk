@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CatatPenagihanRequest;
 use App\Http\Requests\UnggahBuktiPenagihanRequest;
 use App\Models\BuktiPenagihan;
-use App\Models\Kontrak;
+use App\Models\Mitra;
 use App\Models\Penagihan;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
@@ -39,8 +39,8 @@ class TagihanController extends Controller
             ->filter(fn ($b) => $b['posisi']['tunggakan'] > 0)
             ->sortByDesc(fn ($b) => $b['posisi']['telat'])->values();
 
-        $terakhir = Penagihan::query()->whereIn('no_kontrak', $menunggak->pluck('kontrak.no_kontrak'))
-            ->orderByDesc('tanggal')->orderByDesc('id')->get()->groupBy('no_kontrak');
+        $terakhir = Penagihan::query()->whereIn('id_mitra', $menunggak->pluck('kontrak.id'))
+            ->orderByDesc('tanggal')->orderByDesc('id')->get()->groupBy('id_mitra');
 
         return view('tagihan', [
             'menunggak' => $menunggak,
@@ -53,13 +53,13 @@ class TagihanController extends Controller
     }
 
     /** Halaman form catat penagihan untuk satu kontrak. */
-    public function formCatat(Kontrak $kontrak): View
+    public function formCatat(Mitra $kontrak): View
     {
         return view('tagihan', [
             'formCatat' => true,
             'kontrak' => $kontrak,
             'posisi' => Fungsi::posisi($kontrak, now()->toDateString()),
-            'riwayatKontrak' => Penagihan::query()->with('bukti')->where('no_kontrak', $kontrak->no_kontrak)->orderByDesc('tanggal')->orderByDesc('id')->limit(10)->get(),
+            'riwayatKontrak' => Penagihan::query()->with('bukti')->where('id_mitra', $kontrak->id)->orderByDesc('tanggal')->orderByDesc('id')->limit(10)->get(),
         ]);
     }
 
@@ -67,21 +67,22 @@ class TagihanController extends Controller
     public function catat(CatatPenagihanRequest $request): RedirectResponse
     {
         $data = collect($request->validated())->except('bukti')->all();
-        $kontrak = Kontrak::findOrFail($data['no_kontrak']);
+        $kontrak = Mitra::nomorAtauGagal($data['no_kontrak']);
         $posisi = Fungsi::posisi($kontrak, $data['tanggal']);
 
         // Data penagihan + file bukti dalam satu transaksi: bila unggah gagal, penagihan tidak tersimpan
-        $this->dalamTransaksi(function (array &$tersimpan) use ($data, $posisi, $request) {
-            $penagihan = Penagihan::create($data + [
+        $this->dalamTransaksi(function (array &$tersimpan) use ($data, $kontrak, $posisi, $request) {
+            $penagihan = Penagihan::create(['id_mitra' => $kontrak->id] + $data + [
                 'tunggakan' => Fungsi::desimal($posisi['tunggakan']),
                 'telat' => $posisi['telat'],
                 'kolektibilitas' => $posisi['kolektibilitas'],
                 'dibuat_oleh' => $request->user()->id,
             ]);
             $this->simpanBukti($penagihan, $request->file('bukti', []), $request->user()->id, $tersimpan);
+            $this->tanggalTerakhir($kontrak, $data['tanggal']);
         });
 
-        return redirect()->route('tagihan')->with('sukses', "Penagihan {$data['cara']} ke {$kontrak->nama_mitra} ({$kontrak->no_kontrak}) tercatat.");
+        return redirect()->route('tagihan')->with('sukses', "Penagihan {$data['cara']} ke {$kontrak->nama_peminjam} ({$kontrak->no_kontrak}) tercatat.");
     }
 
     /** Unggah bukti untuk penagihan yang sudah ada (scan/foto surat tagih yang dikirim). */
@@ -143,14 +144,22 @@ class TagihanController extends Controller
         }
     }
 
+    /** Tanggal penagihan terakhir juga disimpan di tabel mitra (kolom bawaan PKBL). */
+    private function tanggalTerakhir(Mitra $kontrak, string $tanggal): void
+    {
+        if ($kontrak->tglpenagihan === null || $kontrak->tglpenagihan->toDateString() < $tanggal) {
+            $kontrak->update(['tglpenagihan' => $tanggal]);
+        }
+    }
+
     /** Terbitkan surat tagih bernomor untuk satu kontrak. */
     public function terbitkan(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'no_kontrak' => ['required', 'exists:kontrak,no_kontrak'],
+            'no_kontrak' => ['required', Mitra::harusAda()],
             'tanggal' => ['required', 'date', 'before_or_equal:today'],
         ]);
-        $kontrak = Kontrak::findOrFail($data['no_kontrak']);
+        $kontrak = Mitra::nomorAtauGagal($data['no_kontrak']);
         $posisi = Fungsi::posisi($kontrak, $data['tanggal']);
         if ($posisi['tunggakan'] <= 0) {
             return back()->with('galat', "Kontrak {$kontrak->no_kontrak} tidak punya tunggakan, surat tagih tidak perlu diterbitkan.");
@@ -161,12 +170,14 @@ class TagihanController extends Controller
             $terakhir = Penagihan::query()->where('nomor_surat', 'like', $awalan.'%')->lockForUpdate()->max('nomor_surat');
             $urut = $terakhir ? (int) substr($terakhir, -3) + 1 : 1;
 
+            $this->tanggalTerakhir($kontrak, $data['tanggal']);
+
             return Penagihan::create([
-                'no_kontrak' => $kontrak->no_kontrak,
+                'id_mitra' => $kontrak->id,
                 'tanggal' => $data['tanggal'],
                 'cara' => 'Surat',
                 'nomor_surat' => $awalan.str_pad((string) $urut, 3, '0', STR_PAD_LEFT),
-                'surat_ke' => Penagihan::query()->where('no_kontrak', $kontrak->no_kontrak)->where('cara', 'Surat')->count() + 1,
+                'surat_ke' => Penagihan::query()->where('id_mitra', $kontrak->id)->where('cara', 'Surat')->count() + 1,
                 'tunggakan' => Fungsi::desimal($posisi['tunggakan']),
                 'telat' => $posisi['telat'],
                 'kolektibilitas' => $posisi['kolektibilitas'],
@@ -174,7 +185,7 @@ class TagihanController extends Controller
             ]);
         });
 
-        return redirect()->route('tagihan', ['tab' => 'surat'])->with('sukses', "Surat tagih {$surat->nomor_surat} untuk {$kontrak->nama_mitra} diterbitkan. Klik Cetak untuk mencetak.");
+        return redirect()->route('tagihan', ['tab' => 'surat'])->with('sukses', "Surat tagih {$surat->nomor_surat} untuk {$kontrak->nama_peminjam} diterbitkan. Klik Cetak untuk mencetak.");
     }
 
     public function cetak(Penagihan $surat): View

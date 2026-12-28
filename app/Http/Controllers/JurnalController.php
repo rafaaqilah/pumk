@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Jurnal;
-use App\Models\Kontrak;
+use App\Models\Mitra;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,10 +46,10 @@ class JurnalController extends Controller
             ->when($filter['kelompok'] ?? null, fn ($q, $v) => $q->whereIn('jenis', self::KELOMPOK[$v][1]))
             ->when(($filter['sumber'] ?? null) === 'otomatis', fn ($q) => $q->where('otomatis', true))
             ->when(($filter['sumber'] ?? null) === 'manual', fn ($q) => $q->where('otomatis', false))
-            ->when($filter['cari'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('no_bukti', 'like', "%{$v}%")
-                ->orWhere('no_kontrak', 'like', "%{$v}%")->orWhere('keterangan', 'like', "%{$v}%")))
-            ->with(['detail.akun', 'pembuat'])
-            ->orderByDesc('tanggal')->orderByDesc('id')
+            ->when($filter['cari'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('nobukti', 'like', "%{$v}%")
+                ->orWhere('nokontrak', 'like', "%{$v}%")->orWhere('keterangan', 'like', "%{$v}%")))
+            ->with('detail.akun')
+            ->orderByDesc('tanggal')->orderByDesc('id_opex')
             ->paginate(30)->withQueryString();
 
         if ($request->query('unduh') === 'excel') {
@@ -57,10 +57,10 @@ class JurnalController extends Controller
             foreach (\App\Models\Jurnal::query()->whereBetween('tanggal', [$dari, $sampai])
                 ->when($filter['jenis'] ?? null, fn ($q, $v) => $q->where('jenis', $v))
                 ->when($filter['kelompok'] ?? null, fn ($q, $v) => $q->whereIn('jenis', self::KELOMPOK[$v][1]))
-                ->with('detail.akun')->orderBy('tanggal')->orderBy('id')->get() as $j) {
+                ->with('detail.akun')->orderBy('tanggal')->orderBy('id_opex')->get() as $j) {
                 foreach ($j->detail as $d) {
-                    $baris[] = [$j->tanggal->format('d/m/Y'), $j->no_bukti, $j->jenis, (string) $j->no_kontrak, $j->keterangan, $d->kode_akun, $d->akun->nama,
-                        Fungsi::rp(Fungsi::sen($d->debet)), Fungsi::rp(Fungsi::sen($d->kredit)), $j->otomatis ? 'Otomatis' : 'Manual'];
+                    $baris[] = [$j->tanggal->format('d/m/Y'), $j->nobukti, $j->jenis, (string) $j->no_kontrak, $j->keterangan, $d->id_akun, (string) $d->akun?->nama,
+                        Fungsi::rp(Fungsi::sen($d->pemasukan)), Fungsi::rp(Fungsi::sen($d->pengeluaran)), $j->otomatis ? 'Otomatis' : 'Manual'];
                 }
             }
 
@@ -71,8 +71,8 @@ class JurnalController extends Controller
             ]]);
         }
 
-        $belumDijurnal = \App\Models\Penyaluran::query()->whereNull('id_jurnal')->count()
-            + \App\Models\Konfirmasi::query()->where('status', 'Diterima')->whereNull('id_jurnal')->count();
+        $belumDijurnal = \App\Models\Penyaluran::query()->belumDijurnal()->count()
+            + \App\Models\Konfirmasi::query()->where('status', 'Diterima')->whereNull('id_transaksi')->count();
 
         return view('jurnal', [
             'belumDijurnal' => $belumDijurnal,
@@ -81,8 +81,8 @@ class JurnalController extends Controller
             'dari' => $dari,
             'sampai' => $sampai,
             'pilihanAkun' => Fungsi::pilihanAkun(),
-            'pilihanKontrak' => Kontrak::query()->orderBy('no_kontrak')->get(['no_kontrak', 'nama_mitra']),
-            'lihat' => isset($filter['lihat']) ? Jurnal::with(['detail.akun', 'pembuat', 'kontrak'])->find($filter['lihat']) : null,
+            'pilihanKontrak' => Mitra::query()->orderBy('nokontrak')->get(['id', 'nokontrak', 'nama_peminjam']),
+            'lihat' => isset($filter['lihat']) ? Jurnal::with(['detail.akun', 'kontrak'])->find($filter['lihat']) : null,
         ]);
     }
 
@@ -108,11 +108,11 @@ class JurnalController extends Controller
         $data = $request->validate([
             'tanggal' => ['required', 'date', 'before_or_equal:today'],
             'jenis' => ['required', Rule::in(Jurnal::JENIS)],
-            'no_kontrak' => ['nullable', 'exists:kontrak,no_kontrak'],
+            'no_kontrak' => ['nullable', Mitra::harusAda()],
             'keterangan' => ['required', 'string', 'max:255'],
             'token' => ['required', 'uuid'],
             'baris' => ['required', 'array', 'min:2', 'max:30'],
-            'baris.*.kode_akun' => ['nullable', 'exists:akun,kode'],
+            'baris.*.kode_akun' => ['nullable', 'exists:akun,korek'],
             'baris.*.debet' => ['nullable', 'string', 'max:30'],
             'baris.*.kredit' => ['nullable', 'string', 'max:30'],
         ], ['baris.*.kode_akun.exists' => 'Ada akun yang tidak dikenal.']);
@@ -138,7 +138,7 @@ class JurnalController extends Controller
             'otomatis' => false,
         ], $baris, $request->user());
 
-        return redirect()->route('jurnal', ['lihat' => $jurnal->id, 'dari' => $data['tanggal'], 'sampai' => $data['tanggal']])
-            ->with('sukses', "Jurnal {$jurnal->no_bukti} tersimpan.");
+        return redirect()->route('jurnal', ['lihat' => $jurnal->id_opex, 'dari' => $data['tanggal'], 'sampai' => $data['tanggal']])
+            ->with('sukses', "Jurnal {$jurnal->nobukti} tersimpan.");
     }
 }

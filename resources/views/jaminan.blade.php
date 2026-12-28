@@ -11,12 +11,12 @@
                     @if ($ubah)
                         <div class="rp-penuh">
                             <span class="mb-1.5 block text-sm font-medium text-slate-700">Kontrak</span>
-                            <p class="rp-tetap">{{ $ubah->no_kontrak }} · {{ $ubah->kontrak->nama_mitra }}</p>
+                            <p class="rp-tetap">{{ $ubah->no_kontrak }} · {{ $ubah->kontrak->nama_peminjam }}</p>
                         </div>
                     @else
                         <x-field name="no_kontrak" label="Kontrak" jenis="select" wajib :value="request('kontrak')" class="rp-penuh" data-cari="Cari nomor kontrak atau nama mitra…"
                                  data-hampa="Semua kontrak aktif sudah punya jaminan."
-                                 :opsi="$pilihanKontrak->mapWithKeys(fn ($k) => [$k->no_kontrak => $k->no_kontrak.' · '.$k->nama_mitra])->all()" />
+                                 :opsi="$pilihanKontrak->mapWithKeys(fn ($k) => [$k->no_kontrak => $k->no_kontrak.' · '.$k->nama_peminjam])->all()" />
                     @endif
                     <x-field name="jenis" label="Jenis jaminan" wajib list="daftar-jenis-jaminan" :value="$ubah?->jenis" />
                     <datalist id="daftar-jenis-jaminan"><option value="BPKB Motor"><option value="BPKB Mobil"><option value="Sertifikat Tanah"><option value="Akta Jual Beli"><option value="Girik"></datalist>
@@ -47,7 +47,7 @@
                 <tbody>
                     @forelse ($daftarJaminan as $j)
                         <tr>
-                            <td><a href="{{ route('jaminan.lihat', $j) }}" class="tautan font-semibold">{{ $j->no_kontrak }}</a><p class="rp-sub">{{ $j->kontrak->nama_mitra }}</p></td>
+                            <td><a href="{{ route('jaminan.lihat', $j) }}" class="tautan font-semibold">{{ $j->no_kontrak }}</a><p class="rp-sub">{{ $j->kontrak->nama_peminjam }}</p></td>
                             <td><a href="{{ route('jaminan.lihat', $j) }}" class="rp-utama hover:underline">{{ $j->jenis }}</a></td>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($j->tanggal_terima) }}</td>
                             <td>@if ($j->tanggal_kembali)<x-status nilai="Dikembalikan">Diambil {{ Fungsi::tanggal($j->tanggal_kembali) }}</x-status>@else<x-status nilai="Disimpan" />@endif</td>

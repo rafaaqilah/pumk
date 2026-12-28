@@ -72,7 +72,7 @@ class ProposalController extends Controller
         // Daftar semua proposal (bisa disaring per status). Survei & keputusan dicatat di menu Survei.
         $daftarProposal = $dasar()
             ->withCount('survei')
-            ->with(['kontrak:no_kontrak,id_proposal', 'penilai:id,nama'])
+            ->with(['kontrak:id,nokontrak,id_proposal', 'penilai:id,nama'])
             ->when($filter['kelompok'] ?? null, fn ($q, $v) => $q->whereIn('status', self::KELOMPOK[$v]['status']))
             ->orderByDesc('tanggal')->orderByDesc('id')
             ->paginate(25)->withQueryString();

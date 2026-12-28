@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Penyisihan;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +24,7 @@ class PenyisihanController extends Controller
             'aging' => $aging,
             'saldoAkun' => Fungsi::saldoSemuaAkun($tanggal)[config('tjsl.akun.penyisihan_piutang')] ?? 0,
             'perSektor' => Fungsi::penyisihanPerSektor($tanggal),
-            'riwayat' => Penyisihan::query()->with('jurnal')->orderByDesc('tanggal')->get()->groupBy(fn ($p) => $p->tanggal->toDateString()),
+            'riwayat' => Fungsi::riwayatPenyisihan(),
             'halaman' => 'daftar',
         ]);
     }
@@ -60,7 +59,7 @@ class PenyisihanController extends Controller
         $rincian = [];
         foreach ($aging['daftar'] as $b) {
             [$k, $p] = [$b['kontrak'], $b['posisi']];
-            $rincian[] = [$k->no_kontrak, $k->nama_mitra, $k->sektor, $k->kabupaten, $k->provinsi, $k->tanggal_kontrak->year,
+            $rincian[] = [$k->no_kontrak, $k->nama_peminjam, $k->sektor, $k->kabupaten, $k->provinsi, $k->tglkontrak->year,
                 Fungsi::rp($p['saldo_pokok']), Fungsi::rp($p['tunggakan']), $p['telat'], $p['kolektibilitas']];
         }
 
@@ -114,7 +113,7 @@ class PenyisihanController extends Controller
         $jurnal = Fungsi::simpanPenyisihan($data['tanggal'], $nilaiSektor, $request->user());
 
         return redirect()->route('penyisihan', ['tanggal' => $data['tanggal']])->with('sukses', $jurnal
-            ? 'Hasil penyisihan tersimpan dan selisihnya dijurnal ('.$jurnal->no_bukti.').'
+            ? 'Hasil penyisihan tersimpan dan selisihnya dijurnal ('.$jurnal->nobukti.').'
             : 'Hasil penyisihan tersimpan. Saldo penyisihan sudah sama, tidak ada jurnal penyesuaian.');
     }
 

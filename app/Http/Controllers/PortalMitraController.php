@@ -65,7 +65,7 @@ class PortalMitraController extends Controller
     private function ringkasan($kontrak, array $kartu, int $idPengguna): array
     {
         $berikut = $kartu['berikutnya'];
-        $tenor = (int) $kontrak->lama_bulan;
+        $tenor = (int) $kontrak->lama_pinjam;
 
         return [
             // sisa hari = jatuh tempo angsuran berikutnya - hari ini (negatif = sudah lewat)
@@ -80,7 +80,7 @@ class PortalMitraController extends Controller
 
     public function kirimKonfirmasi(Request $request): RedirectResponse
     {
-        $lama = $request->user()->kontrak?->lama_bulan ?? 120;
+        $lama = $request->user()->kontrak?->lama_pinjam ?? 120;
         $data = $request->validate([
             'angsuran_ke' => ['required', 'integer', 'min:1', 'max:'.$lama],
             'tanggal_bayar' => ['required', 'date', 'before_or_equal:today'],

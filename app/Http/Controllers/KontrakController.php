@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Kontrak;
+use App\Models\Mitra;
 use App\Models\Proposal;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -28,16 +29,16 @@ class KontrakController extends Controller
             'tahun' => ['nullable', 'integer', 'min:2000', 'max:2100'],
         ]);
 
-        $daftarKontrak = Kontrak::query()
+        $daftarKontrak = Mitra::query()
             ->cari($filter['cari'] ?? null)
-            ->when($filter['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
-            ->when($filter['tahun'] ?? null, fn ($q, $v) => $q->whereYear('tanggal_kontrak', $v))
-            ->withCount('jaminan')
+            ->when($filter['status'] ?? null, fn ($q, $v) => $q->status($v))
+            ->when($filter['tahun'] ?? null, fn ($q, $v) => $q->whereYear('tglkontrak', $v))
+            ->withCount('daftarJaminan as jaminan_count')
             ->with(['pengguna', 'penyaluran'])
-            ->orderByDesc('tanggal_kontrak')->orderBy('no_kontrak')
+            ->orderByDesc('tglkontrak')->orderBy('nokontrak')
             ->paginate(25)->withQueryString();
 
-        $mutasi = Fungsi::mutasiKontrak(now()->toDateString(), $daftarKontrak->pluck('no_kontrak')->all());
+        $mutasi = Fungsi::mutasiKontrak(now()->toDateString(), $daftarKontrak->items());
 
         // Proposal yang sudah diputuskan DITERIMA dan belum dibuatkan kontrak
         $proposalLayak = Proposal::query()->where('status', 'Diterima')->doesntHave('kontrak')
@@ -48,16 +49,16 @@ class KontrakController extends Controller
             'daftarKontrak' => $daftarKontrak,
             'disalurkan' => collect($mutasi)->filter(fn ($m) => $m['disalurkan'])->keys()->all(),
             'filter' => $filter,
-            'ubah' => $request->filled('ubah') ? Kontrak::find($request->string('ubah')) : null,
+            'ubah' => $request->filled('ubah') ? Mitra::nomor((string) $request->string('ubah')) : null,
             'proposalLayak' => $proposalLayak,
             'dariProposal' => $dariProposal,
         ]);
     }
 
     /** Overview lengkap satu kontrak: ketentuan, realisasi, jatuh tempo, posisi piutang, mutasi bermasalah, jaminan. */
-    public function lihat(Kontrak $kontrak): View
+    public function lihat(Mitra $kontrak): View
     {
-        $kontrak->load(['penyaluran', 'jaminan', 'pengguna', 'proposal.survei']);
+        $kontrak->load(['penyaluran', 'daftarJaminan', 'pengguna', 'proposal.survei']);
         $hariIni = now()->toDateString();
         $posisi = Fungsi::posisi($kontrak, $hariIni);
 
@@ -80,17 +81,22 @@ class KontrakController extends Controller
     public function simpan(Request $request): RedirectResponse
     {
         $data = $request->validate(array_merge(MitraBinaanController::aturanIdentitas($request), [
-            'no_kontrak' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9\-\/]+$/', 'unique:kontrak,no_kontrak'],
-            'id_proposal' => ['nullable', 'integer', Rule::exists('proposal', 'id')->where('status', 'Diterima')],
+            // Kartu cicilan PKBL (angsuranpinjaman.id_peminjam) menyimpan nomor kontrak sebagai angka
+            'no_kontrak' => ['required', 'regex:/^[1-9][0-9]{0,8}$/', function (string $kolom, mixed $nilai, \Closure $gagal) {
+                if (Mitra::nomor((string) $nilai)) {
+                    $gagal('Nomor kontrak sudah dipakai.');
+                }
+            }],
+            'id_proposal' => ['nullable', 'integer', Rule::exists('proposal_mitra', 'id')->where('status', 'Diterima')],
             'tanggal_kontrak' => ['required', 'date'],
             'mulai_cicil' => ['required', 'date', 'after_or_equal:tanggal_kontrak'],
             'lama_bulan' => ['required', 'integer', 'min:1', 'max:36'],
             'pinjaman' => ['required', 'string', 'max:30'],
-            'persen_jasa' => ['required', 'numeric', 'min:0', 'max:100'],
+            'persen_jasa' => ['required', 'integer', 'min:0', 'max:100'],
             'no_briva' => ['nullable', 'string', 'max:30'],
         ]), [
-            'no_kontrak.unique' => 'Nomor kontrak sudah dipakai.',
-            'no_kontrak.regex' => 'Nomor kontrak hanya boleh huruf, angka, tanda - atau /.',
+            'no_kontrak.regex' => 'Nomor kontrak hanya boleh angka (paling banyak 9 angka), contoh 5120.',
+            'persen_jasa.integer' => 'Persen jasa harus angka bulat.',
             'id_proposal.exists' => 'Proposal tidak ditemukan atau belum berstatus Diterima.',
             'kabupaten.in' => 'Kabupaten/kota tidak sesuai provinsi yang dipilih.',
             'lama_bulan.max' => 'Lama pinjaman paling lama 36 bulan (3 tahun) sesuai PER-1/MBU/03/2023.',
@@ -117,10 +123,14 @@ class KontrakController extends Controller
         $jasa = Fungsi::hitungJasa($pinjaman, (float) $data['persen_jasa'], (int) $data['lama_bulan']);
 
         DB::transaction(function () use ($data, $pinjaman, $jasa) {
-            Kontrak::create(array_merge($data, [
-                'pinjaman' => Fungsi::desimal($pinjaman),
-                'jasa' => Fungsi::desimal($jasa),
-                'angsuran_bulanan' => Fungsi::desimal(Fungsi::angsuranBulanan($pinjaman, $jasa, (int) $data['lama_bulan'])),
+            $proposal = ! empty($data['id_proposal']) ? Proposal::query()->withMax('survei', 'tanggal')->find($data['id_proposal']) : null;
+            Mitra::create(array_merge(Arr::except($data, ['pinjaman']), [
+                'tglproposal' => $proposal?->tanggal,
+                'tglSurvey' => $proposal?->survei_max_tanggal,
+                'barulanjutan' => (string) $proposal?->jenis,
+                'pinjpokok' => Fungsi::desimal($pinjaman),
+                'pinjjasa' => Fungsi::desimal($jasa),
+                'cicilanperbln' => Fungsi::desimal(Fungsi::angsuranBulanan($pinjaman, $jasa, (int) $data['lama_bulan'])),
                 'status' => 'Aktif',
             ]));
 
@@ -161,14 +171,14 @@ class KontrakController extends Controller
     }
 
     /** Halaman form ubah (masih di menu yang sama). */
-    public function ubahForm(Request $request, Kontrak $kontrak): View
+    public function ubahForm(Request $request, Mitra $kontrak): View
     {
         $request->merge(['ubah' => $kontrak->no_kontrak]);
 
         return $this->index($request)->with('halaman', 'form');
     }
 
-    public function ubah(Request $request, Kontrak $kontrak): RedirectResponse
+    public function ubah(Request $request, Mitra $kontrak): RedirectResponse
     {
         $sudahDisalurkan = Fungsi::posisi($kontrak, now()->toDateString())['disalurkan'];
 
@@ -177,28 +187,27 @@ class KontrakController extends Controller
             'mulai_cicil' => ['required', 'date', 'after_or_equal:tanggal_kontrak'],
             'lama_bulan' => ['required', 'integer', 'min:1', 'max:120'],
             'pinjaman' => ['required', 'string', 'max:30'],
-            'persen_jasa' => ['required', 'numeric', 'min:0', 'max:100'],
-            'jasa_dibayar_awal' => ['nullable', 'string', 'max:30'],
+            'persen_jasa' => ['required', 'integer', 'min:0', 'max:100'],
             'tanggal_realisasi' => ['nullable', 'date', 'before_or_equal:today'],
             'no_briva' => ['nullable', 'string', 'max:30'],
             'status' => ['required', Rule::in(self::STATUS)],
             'catatan' => ['nullable', 'string', 'max:1000'],
-        ], ['mulai_cicil.after_or_equal' => 'Mulai cicil tidak boleh sebelum tanggal kontrak.']);
+        ], ['mulai_cicil.after_or_equal' => 'Mulai cicil tidak boleh sebelum tanggal kontrak.', 'persen_jasa.integer' => 'Persen jasa harus angka bulat.']);
 
         if ($galat = $this->periksaTanggalSurvei($kontrak->id_proposal, $data['tanggal_kontrak'])) {
             return back()->withInput()->withErrors(['tanggal_kontrak' => $galat]);
         }
 
         $pinjaman = Fungsi::sen($data['pinjaman']);
-        $berubah = $pinjaman !== Fungsi::sen($kontrak->pinjaman)
-            || (int) $data['lama_bulan'] !== $kontrak->lama_bulan
-            || (float) $data['persen_jasa'] !== (float) $kontrak->persen_jasa;
+        $berubah = $pinjaman !== Fungsi::sen($kontrak->pinjpokok)
+            || (int) $data['lama_bulan'] !== (int) $kontrak->lama_pinjam
+            || (float) $data['persen_jasa'] !== (float) $kontrak->jasa;
 
-        if ($sudahDisalurkan && $pinjaman !== Fungsi::sen($kontrak->pinjaman)) {
+        if ($sudahDisalurkan && $pinjaman !== Fungsi::sen($kontrak->pinjpokok)) {
             return back()->withInput()->with('galat', 'Nilai pinjaman tidak bisa diubah karena dana sudah disalurkan. Koreksi lewat Entry Jurnal.');
         }
         // Batas pinjaman hanya diperiksa bila nilainya diubah (data lama di atas batas tetap boleh disimpan)
-        if ($pinjaman !== Fungsi::sen($kontrak->pinjaman)) {
+        if ($pinjaman !== Fungsi::sen($kontrak->pinjpokok)) {
             $maks = Fungsi::sen((string) config('tjsl.maks_pinjaman'));
             if ($pinjaman > $maks) {
                 return back()->withInput()->withErrors(['pinjaman' => 'Pinjaman paling banyak '.Fungsi::rupiah($maks).'.']);
@@ -211,14 +220,14 @@ class KontrakController extends Controller
 
         $jasa = $berubah
             ? Fungsi::hitungJasa($pinjaman, (float) $data['persen_jasa'], (int) $data['lama_bulan'])
-            : Fungsi::sen($kontrak->jasa);
+            : Fungsi::sen($kontrak->pinjjasa);
 
-        $kontrak->update(array_merge($data, [
-            'pinjaman' => Fungsi::desimal($pinjaman),
-            'jasa' => Fungsi::desimal($jasa),
-            'angsuran_bulanan' => Fungsi::desimal(Fungsi::angsuranBulanan($pinjaman, $jasa, (int) $data['lama_bulan'])),
-            'jasa_dibayar_awal' => Fungsi::desimal(Fungsi::sen($data['jasa_dibayar_awal'] ?? 0)),
-        ]));
+        // Pinjaman, jasa, dan cicilan per bulan data lama tidak disentuh kecuali ketentuannya memang diubah
+        $kontrak->update(array_merge(Arr::except($data, ['pinjaman']), $berubah ? [
+            'pinjpokok' => Fungsi::desimal($pinjaman),
+            'pinjjasa' => Fungsi::desimal($jasa),
+            'cicilanperbln' => Fungsi::desimal(Fungsi::angsuranBulanan($pinjaman, $jasa, (int) $data['lama_bulan'])),
+        ] : []));
 
         return redirect()->route('kontrak')->with('sukses', "Kontrak {$kontrak->no_kontrak} diperbarui.");
     }
