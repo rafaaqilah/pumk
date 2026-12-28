@@ -8,7 +8,7 @@
 
     <div class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <div class="rp-kartu-ringkas" style="background:#FFFFFF; box-shadow: inset 0 0 0 1px #E2E8F0">
-            <p class="rp-kr-label" style="color:#1B2A6B">Jumlah disalurkan</p>
+            <p class="rp-kr-label" style="color:#1B2A6B">{{ $d->tanggal ? 'Jumlah disalurkan' : 'Pokok pinjaman' }}</p>
             <p class="rp-kr-nilai" style="color:#1B2A6B">{{ Fungsi::rupiah($d->jumlah) }}</p>
             <p class="rp-kr-ket">{{ $d->tanggal ? Fungsi::tanggal($d->tanggal, 'd F Y') : 'Tanggal penyaluran tidak tercatat' }}</p>
         </div>
@@ -19,7 +19,7 @@
         </div>
         <div class="rp-kartu-ringkas" style="background:#FFFFFF; box-shadow: inset 0 0 0 1px #E2E8F0">
             <p class="rp-kr-label" style="color:#1B2A6B">Jurnal</p>
-            <p class="rp-kr-nilai" style="color:#1B2A6B; font-size: 1.125rem">{{ $d->jurnal?->nobukti ?? 'Belum dijurnal' }}</p>
+            <p class="rp-kr-nilai" style="color:#1B2A6B; font-size: 1.125rem">{{ $d->jurnal?->nobukti ?? ($d->tanggal ? 'Belum dijurnal' : 'Tidak tercatat') }}</p>
             <p class="rp-kr-ket">{{ $d->pencatat ? 'Dicatat oleh '.$d->pencatat->nama : '–' }}</p>
         </div>
     </div>

@@ -38,7 +38,7 @@
     <x-kartu rapat>
         <form method="GET" class="flex flex-wrap items-end gap-3 border-b border-slate-100 px-6 py-4">
             <x-field name="cari" label="Cari kontrak / nama" :value="$filter['cari'] ?? null" class="w-60" />
-            <x-field name="status" label="Status" jenis="select" kosong="Semua" :value="$filter['status'] ?? null" :opsi="['Disimpan' => 'Disimpan', 'Dikembalikan' => 'Dikembalikan']" class="w-40" />
+            <x-field name="status" label="Status" jenis="select" kosong="Semua" :value="$filter['status'] ?? null" :opsi="['Disimpan' => 'Disimpan', 'Dikembalikan' => 'Dikembalikan', 'Tidak tercatat' => 'Tidak tercatat']" class="w-44" />
             <x-tombol-filter />
         </form>
         <div class="overflow-x-auto">
@@ -50,7 +50,7 @@
                             <td><a href="{{ route('jaminan.lihat', $j) }}" class="tautan font-semibold">{{ $j->no_kontrak }}</a><p class="rp-sub">{{ $j->kontrak->nama_peminjam }}</p></td>
                             <td><a href="{{ route('jaminan.lihat', $j) }}" class="rp-utama hover:underline">{{ $j->jenis }}</a></td>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($j->tanggal_terima) }}</td>
-                            <td>@if ($j->tanggal_kembali)<x-status nilai="Dikembalikan">Diambil {{ Fungsi::tanggal($j->tanggal_kembali) }}</x-status>@else<x-status nilai="Disimpan" />@endif</td>
+                            <td>@if ($j->tanggal_kembali)<x-status nilai="Dikembalikan">Diambil {{ Fungsi::tanggal($j->tanggal_kembali) }}</x-status>@else<x-status :nilai="$j->status" />@endif</td>
                             <td class="aksi" x-data="{ catat: false }">
                                 @if ($ops)
                                     <div class="rp-aksi">
@@ -66,7 +66,7 @@
                                     </div>
                                     @if (! $j->tanggal_kembali)
                                         <form method="POST" action="{{ route('jaminan.kembali', $j) }}" x-show="catat" x-cloak class="mt-2 flex items-center justify-center gap-2">@csrf @method('PUT')
-                                            <input type="date" name="tanggal_kembali" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" class="min-h-9 rounded-lg border-0 bg-isian px-2 text-xs ring-1 ring-slate-300">
+                                            <input type="date" name="tanggal_kembali" required value="{{ $j->tanggal_terima ? now()->toDateString() : '' }}" max="{{ now()->toDateString() }}" class="min-h-9 rounded-lg border-0 bg-isian px-2 text-xs ring-1 ring-slate-300">
                                             <x-tombol type="submit" kecil>Simpan</x-tombol>
                                         </form>
                                     @endif

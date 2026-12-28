@@ -20,12 +20,13 @@ class JaminanController extends Controller
     {
         $filter = $request->validate([
             'cari' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'in:Disimpan,Dikembalikan'],
+            'status' => ['nullable', 'in:Disimpan,Dikembalikan,Tidak tercatat'],
         ]);
 
         $daftarJaminan = Jaminan::query()->with('kontrak')
             ->when($filter['cari'] ?? null, fn ($q, $v) => $q->whereHas('kontrak', fn ($k) => $k->cari($v)))
-            ->when(($filter['status'] ?? null) === 'Disimpan', fn ($q) => $q->whereNull('tanggal_kembali'))
+            ->when(($filter['status'] ?? null) === 'Disimpan', fn ($q) => $q->whereNull('tanggal_kembali')->whereNotNull('tanggal_terima'))
+            ->when(($filter['status'] ?? null) === 'Tidak tercatat', fn ($q) => $q->whereNull('tanggal_kembali')->whereNull('tanggal_terima'))
             ->when(($filter['status'] ?? null) === 'Dikembalikan', fn ($q) => $q->whereNotNull('tanggal_kembali'))
             ->orderByDesc('tanggal_terima')->orderByDesc('id')
             ->paginate(25)->withQueryString();
@@ -109,7 +110,8 @@ class JaminanController extends Controller
     public function ubah(Request $request, Jaminan $jaminan): RedirectResponse
     {
         $data = $request->validate($this->aturan($jaminan->tanggal_terima === null, $request->input('tanggal_terima')), self::PESAN);
-        if ($galat = $this->cekPengambilan($jaminan->kontrak, $data['tanggal_kembali'] ?? null)) {
+        $kembaliBerubah = ($data['tanggal_kembali'] ?? null) !== $jaminan->tanggal_kembali?->toDateString();
+        if ($kembaliBerubah && $galat = $this->cekPengambilan($jaminan->kontrak, $data['tanggal_kembali'] ?? null)) {
             return back()->withInput()->withErrors(['tanggal_kembali' => $galat]);
         }
 

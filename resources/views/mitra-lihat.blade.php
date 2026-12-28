@@ -123,7 +123,7 @@
                             <td>{{ $j->tempat_simpan ?: '–' }}</td>
                             <td>{{ $j->alamat_jaminan ?: '–' }}</td>
                             <td>{{ Fungsi::tanggal($j->tanggal_terima) }}</td>
-                            <td>{{ $j->tanggal_kembali ? Fungsi::tanggal($j->tanggal_kembali) : 'Masih disimpan' }}</td>
+                            <td>{{ $j->tanggal_kembali ? Fungsi::tanggal($j->tanggal_kembali) : ($j->status === 'Disimpan' ? 'Masih disimpan' : 'Tidak tercatat') }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="6" class="py-6 text-center text-slate-500">Belum ada jaminan.</td></tr>

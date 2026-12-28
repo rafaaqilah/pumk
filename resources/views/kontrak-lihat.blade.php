@@ -60,7 +60,7 @@
                     <dd class="text-xs text-slate-500">Mulai Kurang Lancar (telat &gt; {{ config('tjsl.kolektibilitas.Lancar.sampai_hari') }} hari) sampai Macet</dd>
                 </div>
                 <div><dt class="text-xs text-slate-500">Sudah dibayar</dt><dd class="font-medium tabular-nums text-slate-800">{{ Fungsi::rupiah($posisi['angsuran_jumlah']) }}</dd></div>
-                <div><dt class="text-xs text-slate-500">Penyaluran dana</dt><dd class="font-medium text-slate-800">{{ $k->penyaluran ? Fungsi::rupiah($k->penyaluran->jumlah).($k->penyaluran->tanggal ? ' · '.Fungsi::tanggal($k->penyaluran->tanggal) : '') : 'Belum disalurkan' }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Penyaluran dana</dt><dd class="font-medium text-slate-800">{{ $k->penyaluran ? ($k->penyaluran->tanggal ? Fungsi::rupiah($k->penyaluran->jumlah).' · '.Fungsi::tanggal($k->penyaluran->tanggal) : 'Tidak tercatat') : 'Belum disalurkan' }}</dd></div>
                 <div><dt class="text-xs text-slate-500">Akun Portal Mitra</dt><dd class="font-medium text-slate-800">{{ $k->pengguna ? ($k->pengguna->aktif ? 'Aktif' : 'Nonaktif') : 'Belum ada akun' }}</dd></div>
             </dl>
         </x-kartu>
@@ -78,7 +78,7 @@
                             <td>{{ $j->alamat_jaminan ?: '–' }}</td>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($j->tanggal_terima) }}</td>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($j->tanggal_kembali) }}</td>
-                            <td><x-status :nilai="$j->tanggal_kembali ? 'Dikembalikan' : 'Disimpan'" /></td>
+                            <td><x-status :nilai="$j->status" /></td>
                         </tr>
                     @empty
                         <tr><td colspan="6" class="py-8 text-center text-slate-500">Belum ada jaminan. @if ($ops)<a href="{{ route('jaminan.tambah', ['kontrak' => $k->no_kontrak]) }}" class="tautan">Catat jaminan</a>@endif</td></tr>

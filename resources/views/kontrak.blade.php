@@ -231,8 +231,10 @@
                             <td class="angka">{{ Fungsi::angka($k->pinjpokok) }}<p class="rp-sub">{{ $k->lama_pinjam }} bulan</p></td>
                             <td class="angka font-semibold">{{ Fungsi::angka($k->cicilanperbln) }}</td>
                             <td class="whitespace-nowrap">
-                                @if ($k->penyaluran)
-                                    <x-status nilai="Diterima">Disalurkan{{ $k->penyaluran->tanggal ? ' '.Fungsi::tanggal($k->penyaluran->tanggal) : '' }}</x-status>
+                                @if ($k->penyaluran && ! $k->penyaluran->tanggal)
+                                    <x-status nilai="Tidak tercatat" />
+                                @elseif ($k->penyaluran)
+                                    <x-status nilai="Diterima">Disalurkan {{ Fungsi::tanggal($k->penyaluran->tanggal) }}</x-status>
                                 @elseif (in_array($k->no_kontrak, $disalurkan, true))
                                     <x-status nilai="Diterima">Disalurkan</x-status>
                                 @else

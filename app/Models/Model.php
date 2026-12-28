@@ -542,6 +542,12 @@ class Jaminan extends Model
 
     protected $fillable = ['id_mitra', 'jenis', 'nomor_dokumen', 'atas_nama', 'nilai_taksiran', 'tanggal_terima', 'tanggal_kembali', 'tempat_simpan', 'alamat_jaminan'];
 
+    /** Jaminan lama PKBL tidak punya tanggal masuk dan catatan pengembalian, jadi tidak dianggap masih disimpan. */
+    public function getStatusAttribute(): string
+    {
+        return $this->tanggal_kembali ? 'Dikembalikan' : ($this->tanggal_terima ? 'Disimpan' : 'Tidak tercatat');
+    }
+
     /** Uraian jaminan disimpan di mitra.jaminan (kolom bawaan PKBL). */
     public function getKeteranganAttribute(): ?string
     {

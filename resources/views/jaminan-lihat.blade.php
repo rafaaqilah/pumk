@@ -16,12 +16,12 @@
     <div class="grid gap-6 xl:grid-cols-2">
         <x-kartu judul="Data jaminan">
             <x-slot:aksi>
-                @if ($j->tanggal_kembali)<x-status nilai="Dikembalikan">Diambil</x-status>@else<x-status nilai="Disimpan" />@endif
+                <x-status :nilai="$j->status" />
             </x-slot:aksi>
             <dl class="text-sm">
                 @foreach ([
                     ['Jenis jaminan', $j->jenis], ['Tempat simpan', $j->tempat_simpan ?: '–'], ['Alamat jaminan', $j->alamat_jaminan ?: '–'],
-                    ['Tanggal masuk', Fungsi::tanggal($j->tanggal_terima)], ['Tanggal pengambilan', $j->tanggal_kembali ? Fungsi::tanggal($j->tanggal_kembali) : 'Masih disimpan'],
+                    ['Tanggal masuk', Fungsi::tanggal($j->tanggal_terima)], ['Tanggal pengambilan', $j->tanggal_kembali ? Fungsi::tanggal($j->tanggal_kembali) : ($j->status === 'Disimpan' ? 'Masih disimpan' : 'Tidak tercatat')],
                     ['Keterangan', $j->keterangan ?: '–'],
                 ] as [$lbl, $isi])
                     <div class="flex justify-between gap-4 border-b border-slate-100 py-2"><dt class="text-slate-500">{{ $lbl }}</dt><dd class="text-right font-medium text-slate-800">{{ $isi }}</dd></div>
@@ -51,7 +51,7 @@
                             <tr>
                                 <td class="font-medium">{{ $x->jenis }}</td>
                                 <td>{{ Fungsi::tanggal($x->tanggal_terima) }}</td>
-                                <td>@if ($x->tanggal_kembali)<x-status nilai="Dikembalikan">Diambil</x-status>@else<x-status nilai="Disimpan" />@endif</td>
+                                <td><x-status :nilai="$x->status" /></td>
                                 <td class="aksi"><a href="{{ route('jaminan.lihat', $x) }}" class="tautan text-xs">Lihat</a></td>
                             </tr>
                         @endforeach
