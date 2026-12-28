@@ -78,17 +78,17 @@ class ProposalController extends Controller
             ->when($filter['lokasi'] ?? null, fn ($q, $v) => $q->wilayah(null, $v));
 
         // Daftar semua proposal (bisa disaring per status). Survei & keputusan dicatat di menu Survei.
-        $gabungan = $dasar()->selectRaw("'baru' as sumber, id, tanggal as urut")
+        $gabungan = $dasar()->selectRaw("'baru' as sumber, id, tanggal as urut, tanggal as urut2")
             ->when($filter['kelompok'] ?? null, fn ($q, $v) => $q->whereIn('status', self::KELOMPOK[$v]['status']))->toBase();
         if (in_array($filter['kelompok'] ?? null, [null, 'diterima'], true)) {
-            $gabungan->unionAll($lama()->selectRaw("'lama' as sumber, mitra.id, mitra.tglkontrak as urut")->toBase());
+            $gabungan->unionAll($lama()->selectRaw("'lama' as sumber, mitra.id, ".Mitra::SQL_TGL_PROPOSAL.' as urut, mitra.tglkontrak as urut2')->toBase());
         }
         $daftarProposal = DB::query()->fromSub($gabungan, 'g')
-            ->orderBy('sumber')->orderByDesc('urut')->orderByDesc('id')
+            ->orderByDesc('urut')->orderByDesc('urut2')->orderByDesc('id') // tanggal terbaru dulu, yang tidak tercatat di akhir
             ->paginate(25)->withQueryString();
         $id = $daftarProposal->getCollection()->groupBy('sumber')->map->pluck('id');
         $isi = [
-            'baru' => Proposal::query()->findMany($id['baru'] ?? [])->keyBy('id'),
+            'baru' => Proposal::query()->with('kontrak')->findMany($id['baru'] ?? [])->keyBy('id'),
             'lama' => Mitra::query()->findMany($id['lama'] ?? [])->keyBy('id'),
         ];
         $daftarProposal->setCollection($daftarProposal->getCollection()->map(fn ($b) => $isi[$b->sumber][$b->id]));
@@ -104,6 +104,9 @@ class ProposalController extends Controller
             'jumlahKelompok' => $jumlahKelompok,
             'jumlahSemua' => (int) $perStatus->sum() + $jumlahLama,
             'jumlahLama' => $jumlahLama,
+            'daftarTahun' => Proposal::query()->selectRaw('DISTINCT YEAR(tanggal) as th')->pluck('th')
+                ->merge(Mitra::query()->proposalLama()->selectRaw('DISTINCT YEAR('.Mitra::SQL_TGL_PROPOSAL.') as th')->pluck('th'))
+                ->filter()->map(fn ($th) => (int) $th)->unique()->sortDesc()->values()->all(),
             'rekapLokasi' => \App\Support\DataPkbl::rekapProposalGabungan(),
         ]);
     }

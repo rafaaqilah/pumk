@@ -123,76 +123,77 @@
             @endforeach
         </div>
 
-        <x-kartu rapat>
-            <form method="GET" class="rp-filter border-b border-slate-100 px-6 py-4">
-                <x-field name="cari" label="Cari" :value="$filter['cari'] ?? null" placeholder="Nomor atau nama" class="w-56" />
-                <x-field name="kelompok" label="Status" jenis="select" kosong="Semua" :value="$kelompokAktif" :opsi="['menunggu' => 'Menunggu Survei', 'diterima' => 'Diterima', 'ditolak' => 'Ditolak']" class="w-48" />
-                <x-field name="tahun" label="Tahun" jenis="number" :value="$filter['tahun'] ?? null" class="w-28" />
-                @if ($filter['lokasi'] ?? null)<input type="hidden" name="lokasi" value="{{ $filter['lokasi'] }}">@endif
-                <x-tombol-filter />
-            </form>
-            @if ($filter['lokasi'] ?? null)
-                <p class="border-b border-slate-100 px-6 py-3 text-sm text-slate-600">Lokasi: <span class="font-semibold text-slate-800">{{ $filter['lokasi'] }}</span> · <a href="{{ route('proposal') }}" class="tautan">Tampilkan semua</a></p>
-            @endif
+        <style>
+            .pp-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+            .pp-filter input[type=search], .pp-filter select { height: 40px; border: 1px solid #CBD5E1; border-radius: 8px; background-color: #fff; font-size: 13px; color: #1E293B; padding-left: 12px; }
+            .pp-filter input[type=search] { flex: 1 1 260px; min-width: 0; padding-right: 12px; }
+            .pp-filter select { flex: 0 0 auto; min-width: 150px; padding-right: 32px; }
+            .pp-filter input[type=search]:focus, .pp-filter select:focus { outline: none; border-color: #1B2A6B; box-shadow: 0 0 0 1px #1B2A6B; }
+            .pp-cari, .pp-reset { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #1B2A6B; }
+            .pp-cari { border: 1px solid #1B2A6B; background: #fff; cursor: pointer; }
+            .pp-cari:hover { background: #F1F4FB; }
+            .pp-reset { padding: 0 6px; text-decoration: underline; }
+            .pp-bungkus { overflow-x: auto; border: 1px solid #DCE3EE; border-radius: 10px; background: #fff; }
+            .pp-tabel { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 13px; color: #334155; }
+            .pp-tabel th { padding: 11px 14px; text-align: left; font-size: 12px; font-weight: 600; color: #1B2A6B; background: #F3F5FA; white-space: nowrap; }
+            .pp-tabel td { padding: 11px 14px; border-top: 1px solid #EDF1F6; vertical-align: middle; }
+            .pp-tabel tbody tr:hover { background: #F8FAFD; }
+            .pp-tabel .pp-kanan { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+            .pp-tabel td.pp-kanan, .pp-nama { font-weight: 600; color: #0F172A; }
+            .pp-nomor { color: #1B2A6B; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+            .pp-usaha { margin-top: 2px; font-size: 11.5px; color: #64748B; }
+        </style>
 
-            @if ($jumlahLama && in_array($kelompokAktif, [null, 'diterima'], true))
-                <p class="border-b border-slate-100 px-6 py-3 text-sm text-slate-600">Termasuk {{ Fungsi::angka($jumlahLama) }} mitra lama PKBL yang sudah jadi kontrak. Nilai disetujui diambil dari pokok pinjaman. Jumlah pengajuan tidak tercatat di PKBL, dan tanggal proposal yang tidak wajar ditulis "Tgl. tidak tercatat".</p>
-            @endif
+        <form method="GET" action="{{ route('proposal') }}" class="pp-filter">
+            <input type="search" name="cari" value="{{ $filter['cari'] ?? '' }}" placeholder="Cari nomor atau nama" aria-label="Cari nomor atau nama">
+            <select name="kelompok" aria-label="Status">
+                <option value="">Semua status</option>
+                @foreach (['menunggu' => 'Menunggu Survei', 'diterima' => 'Diterima', 'ditolak' => 'Ditolak'] as $nilai => $teksOpsi)
+                    <option value="{{ $nilai }}" @selected($kelompokAktif === $nilai)>{{ $teksOpsi }}</option>
+                @endforeach
+            </select>
+            <select name="tahun" aria-label="Tahun proposal">
+                <option value="">Semua tahun</option>
+                @foreach ($daftarTahun as $th)
+                    <option value="{{ $th }}" @selected((int) ($filter['tahun'] ?? 0) === $th)>{{ $th }}</option>
+                @endforeach
+            </select>
+            @if ($filter['lokasi'] ?? null)<input type="hidden" name="lokasi" value="{{ $filter['lokasi'] }}">@endif
+            <button type="submit" class="pp-cari">Cari</button>
+            @if (array_filter($filter))<a href="{{ route('proposal') }}" class="pp-reset">Reset</a>@endif
+        </form>
+        @if ($filter['lokasi'] ?? null)
+            <p class="mb-3 text-sm text-slate-600">Lokasi: <span class="font-semibold text-slate-800">{{ $filter['lokasi'] }}</span></p>
+        @endif
 
-                {{-- ================= DATA PROPOSAL (Diterima & Ditolak) ================= --}}
-                <div class="overflow-x-auto">
-                    <table class="tabel">
-                        <thead><tr><th>No. proposal</th><th>Pemohon / usaha</th><th>Wilayah</th><th class="angka">Jumlah pengajuan</th><th class="angka">Nilai disetujui</th><th>Status seleksi</th><th class="aksi">Aksi</th></tr></thead>
-                        <tbody>
-                            @forelse ($daftarProposal as $p)
-                                @if ($p instanceof \App\Models\Mitra)
-                                    @php [$latar, $teks, $garis] = $warnaKelompok['diterima']; $tglProposal = $p->tanggal_proposal; @endphp
-                                    <tr>
-                                        <td class="whitespace-nowrap"><a href="{{ route('mitra.lihat', $p) }}" class="tautan font-mono text-xs">Kontrak {{ $p->no_kontrak }}</a><p class="rp-sub">{{ $tglProposal ? Fungsi::tanggal($tglProposal) : 'Tgl. tidak tercatat' }}{{ $p->jenis_proposal ? ' · '.$p->jenis_proposal : '' }}</p></td>
-                                        <td style="min-width: 170px"><a href="{{ route('mitra.lihat', $p) }}" class="rp-utama hover:underline">{{ $p->nama_peminjam }}</a><p class="rp-sub">{{ trim((string) $p->namaPerusahaan, " -0") !== '' ? $p->namaPerusahaan.' · ' : '' }}{{ $p->sektor }}</p></td>
-                                        <td style="min-width: 130px">{{ $p->kabupaten }}<p class="rp-sub">{{ $p->provinsi }}</p></td>
-                                        <td class="angka">–</td>
-                                        <td class="angka font-semibold" style="color:#172B66">{{ Fungsi::angka($p->pinjpokok) }}</td>
-                                        <td style="min-width: 170px">
-                                            <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold" style="background: {{ $latar }}; color: {{ $teks }}; box-shadow: inset 0 0 0 1px {{ $garis }}">
-                                                <span class="h-1.5 w-1.5 rounded-full" style="background: {{ $teks }}; margin-right: 6px"></span>Diterima
-                                            </span>
-                                            <p class="rp-sub">Data lama PKBL</p>
-                                        </td>
-                                        <td class="aksi"><a href="{{ route('mitra.lihat', $p) }}" class="tautan text-xs">Lihat</a></td>
-                                    </tr>
-                                    @continue
-                                @endif
-                                @php $kel = $PC::kelompok($p->status); [$latar, $teks, $garis] = $warnaKelompok[$kel]; @endphp
-                                <tr>
-                                    <td class="whitespace-nowrap"><a href="{{ route('proposal.lihat', $p) }}" class="tautan font-mono text-xs">{{ $p->nomor }}</a><p class="rp-sub">{{ Fungsi::tanggal($p->tanggal) }} · {{ $p->jenis }}</p></td>
-                                    <td style="min-width: 170px"><a href="{{ route('proposal.lihat', $p) }}" class="rp-utama hover:underline">{{ $p->nama }}</a><p class="rp-sub">{{ $p->nama_usaha ? $p->nama_usaha.' · ' : '' }}{{ $p->sektor }}</p></td>
-                                    <td style="min-width: 130px">{{ $p->kabupaten }}<p class="rp-sub">{{ $p->provinsi }}</p></td>
-                                    <td class="angka">{{ Fungsi::angka($p->nilai_pengajuan) }}</td>
-                                    <td class="angka font-semibold" style="color:#172B66">{{ $p->nilai_disetujui ? Fungsi::angka($p->nilai_disetujui) : '–' }}</td>
-                                    <td style="min-width: 170px">
-                                        <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold" style="background: {{ $latar }}; color: {{ $teks }}; box-shadow: inset 0 0 0 1px {{ $garis }}">
-                                            <span class="h-1.5 w-1.5 rounded-full" style="background: {{ $teks }}; margin-right: 6px"></span>{{ $PC::label($p->status) }}
-                                        </span>
-                                    </td>
-                                    <td class="aksi">
-                                        @if ($ops)
-                                            <div class="rp-aksi">
-                                                <a href="{{ route('proposal.lihat', $p) }}" class="tautan text-xs">Lihat</a>
-                                                <span class="rp-pemisah">|</span>
-                                                <a href="{{ route('proposal.edit', $p) }}" class="tautan text-xs">Ubah</a>
-                                            </div>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="7" class="py-10 text-center text-slate-500">Belum ada proposal.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-                <div class="px-6 py-4">{{ $daftarProposal->links() }}</div>
-        </x-kartu>
+        {{-- ================= DATA PROPOSAL (proposal aplikasi + mitra lama PKBL) ================= --}}
+        <div class="pp-bungkus">
+            <table class="pp-tabel">
+                <thead><tr><th>Kontrak</th><th>Pemohon</th><th>Wilayah</th><th>Tanggal</th><th class="pp-kanan">Disetujui (Rp)</th><th>Status</th></tr></thead>
+                <tbody>
+                    @forelse ($daftarProposal as $p)
+                        @php
+                            // Mitra lama PKBL: selalu sudah berkontrak. Proposal aplikasi: nomor proposal dipakai sampai kontraknya ada.
+                            [$tautan, $nomor, $nama, $usaha, $tanggal, $disetujui, $status] = $p instanceof \App\Models\Mitra
+                                ? [route('mitra.lihat', $p), $p->no_kontrak, $p->nama_peminjam, trim((string) $p->namaPerusahaan, ' -0') !== '' ? $p->namaPerusahaan : '', $p->tanggal_proposal, $p->pinjpokok, 'Diterima']
+                                : [route('proposal.lihat', $p), $p->kontrak?->no_kontrak ?? $p->nomor, $p->nama, $p->nama_usaha, $p->tanggal, $p->nilai_disetujui, $PC::label($p->status)];
+                        @endphp
+                        <tr>
+                            <td><a href="{{ $tautan }}" class="pp-nomor">{{ $nomor }}</a></td>
+                            <td><p class="pp-nama">{{ $nama }}</p>@if ($usaha)<p class="pp-usaha">{{ $usaha }}</p>@endif</td>
+                            <td>{{ $p->kabupaten }}</td>
+                            <td class="whitespace-nowrap">{{ $tanggal ? Fungsi::tanggal($tanggal) : '–' }}</td>
+                            <td class="pp-kanan">{{ $disetujui ? Fungsi::angka($disetujui) : '–' }}</td>
+                            <td class="whitespace-nowrap">{{ $status }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" class="py-10 text-center text-slate-500">{{ array_filter($filter) ? 'Tidak ada proposal yang cocok.' : 'Belum ada proposal.' }}</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if ($jumlahLama)<p class="mt-2 text-xs text-slate-500">Tanda "–" pada tanggal berarti tanggal proposalnya tidak tercatat dengan benar di PKBL.</p>@endif
+        <div class="mt-4">{{ $daftarProposal->links() }}</div>
 
         {{-- ================= REKAP PER LOKASI (tabel proposal PKBL + data aplikasi) ================= --}}
         @if ($rekapLokasi)
