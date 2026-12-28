@@ -167,6 +167,29 @@
                 </div>
                 <div class="px-6 py-4">{{ $daftarProposal->links() }}</div>
         </x-kartu>
+
+        {{-- ================= REKAP PROPOSAL DATA LAMA (tabel proposal PKBL) ================= --}}
+        @if ($rekapLama)
+            <x-kartu rapat class="mt-6">
+                <div class="border-b border-slate-100 px-6 py-4">
+                    <p class="text-sm font-semibold text-slate-800">Rekap proposal data lama</p>
+                    <p class="mt-1 text-sm text-slate-600">Jumlah proposal per lokasi dari PKBL. Tahun dan nama pemohon tidak tercatat, jadi tidak ikut dihitung di kartu dan tabel di atas.</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="tabel">
+                        <thead><tr><th>Lokasi</th><th class="angka">Proposal baru</th><th class="angka">Proposal lanjutan</th><th class="angka">Survei</th><th class="angka">Monitoring</th><th class="angka">Penagihan</th></tr></thead>
+                        <tbody>
+                            @foreach ($rekapLama as $r)
+                                <tr>
+                                    <td>{{ $r['nama'] }}</td>
+                                    @foreach ($r['nilai'] as $n)<td class="angka">{{ intdiv($n, 100) }}</td>@endforeach
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </x-kartu>
+        @endif
         @endif
     </div>
 </x-layouts.app>

@@ -87,7 +87,6 @@ Route::middleware("akses:{$ops},{$akt},{$mgr}")->group(function () {
     Route::get('/neraca-saldo', [NeracaSaldoController::class, 'index'])->name('neraca-saldo');
     Route::get('/rekap-penerimaan', [RekapPenerimaanController::class, 'index'])->name('rekap-penerimaan');
 
-    Route::get('/arsip-laporan', [\App\Http\Controllers\ArsipLaporanController::class, 'index'])->name('arsip-laporan');
     Route::prefix('laporan')->name('laporan')->controller(LaporanController::class)->group(function () {
         Route::get('/', 'index');
         Route::get('/posisi-keuangan', 'posisi')->name('.posisi');

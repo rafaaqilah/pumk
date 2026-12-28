@@ -1800,7 +1800,6 @@ class Fungsi
             ['CALK', 'laporan.calk', 'dokumen'],
             ['Laporan Kolektibilitas', 'laporan.kolektibilitas', 'grafik'],
             ['Kartu Piutang', 'kartu-piutang', 'kartu'],
-            ['Arsip Laporan', 'arsip-laporan', 'dokumen'],
         ];
 
         // Manager: dashboard ringkasan dan laporan saja (hanya lihat)

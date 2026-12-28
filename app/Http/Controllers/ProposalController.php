@@ -85,6 +85,7 @@ class ProposalController extends Controller
             'filter' => $filter,
             'jumlahKelompok' => $jumlahKelompok,
             'jumlahSemua' => (int) $perStatus->sum(),
+            'rekapLama' => \App\Support\DataPkbl::rekapProposal(),
         ]);
     }
 
