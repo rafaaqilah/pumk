@@ -83,7 +83,7 @@ class KartuPiutangController extends Controller
                 ['Mulai cicil', $k->startcicil->format('d/m/Y'), 'Lama (bulan)', $k->lama_pinjam],
             ], 'lebar' => [22, 18, 18, 18]],
             ['nama' => 'Riwayat', 'judul' => $judul, 'kolom' => ['Tanggal', 'No bukti', 'Jenis', 'Pinjaman', 'Bayar pokok', 'Bayar jasa', 'Lebih bayar', 'Saldo pokok', 'Saldo jasa'],
-                'baris' => $kartu['riwayat']->map(fn ($r) => [$r['jurnal']->tanggal->format('d/m/Y'), (string) $r['jurnal']->nobukti, $r['jurnal']->jenis,
+                'baris' => $kartu['riwayat']->map(fn ($r) => [(string) $r['jurnal']->tanggal?->format('d/m/Y'), (string) $r['jurnal']->nobukti, $r['jurnal']->jenis,
                     $rp($r['tambah_pokok']), $rp($r['bayar_pokok']), $rp($r['bayar_jasa']), $rp($r['lebih']), $rp($r['saldo_pokok']), $rp($r['saldo_jasa'])])->all()],
             ['nama' => 'Jadwal', 'judul' => $judul, 'kolom' => ['Ke', 'Jatuh tempo', 'Pokok', 'Jasa', 'Jumlah', 'Terbayar', 'Status'],
                 'baris' => array_map(fn ($a) => [$a['ke'], $a['jatuh_tempo']->format('d/m/Y'), $rp($a['pokok']), $rp($a['jasa']), $rp($a['pokok'] + $a['jasa']), $rp($a['terbayar']), $a['status']], $kartu['jadwal'])],

@@ -443,6 +443,13 @@ class Mitra extends Model
         return $query->whereNull('mitra.id_proposal')->where('mitra.tglkontrak', '<=', self::AKHIR_PKBL);
     }
 
+    /** Mitra lama PKBL yang tanggal surveinya wajar: tidak sebelum proposal dan tidak setelah kontrak. */
+    public function scopeSurveiLama(Builder $query): Builder
+    {
+        return $query->proposalLama()->where('mitra.tglSurvey', '>=', '1980-01-01')
+            ->whereColumn('mitra.tglSurvey', '>=', 'mitra.tglproposal')->whereColumn('mitra.tglSurvey', '<=', 'mitra.tglkontrak');
+    }
+
     /** Aturannya sama dengan SQL_TGL_PROPOSAL. */
     public function getTanggalProposalAttribute(): ?\Illuminate\Support\Carbon
     {
@@ -768,6 +775,18 @@ class Penyaluran extends Model
     public function rekening(): BelongsTo
     {
         return $this->belongsTo(Akun::class, 'rekening_sumber', 'korek');
+    }
+
+    /** PKBL tidak mencatat tanggal penyaluran, jadi data lama dikelompokkan menurut tahun kontraknya. */
+    public function getTahunAttribute(): int
+    {
+        return (int) ($this->tanggal ?? $this->kontrak->tglkontrak)->format('Y');
+    }
+
+    public function scopeTahun(Builder $query, int $tahun): Builder
+    {
+        return $query->join('mitra', 'mitra.id', '=', 'penyaluran.id_mitra')->select('penyaluran.*')
+            ->whereRaw('YEAR(COALESCE(penyaluran.tanggal, mitra.tglkontrak)) = ?', [$tahun]);
     }
 
     /** Data lama (tanpa pencatat) sudah ada di jurnal lama, jadi hanya penyaluran baru yang bisa "belum dijurnal". */

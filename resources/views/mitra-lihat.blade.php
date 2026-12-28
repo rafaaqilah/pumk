@@ -17,7 +17,7 @@
     ];
     $pinjaman = [
         ['Tanggal kontrak', Fungsi::tanggal($m->tglkontrak)],
-        ['Tanggal realisasi', $realisasi ? Fungsi::tanggal($realisasi) : 'Belum disalurkan'],
+        ['Tanggal realisasi', $realisasi ? Fungsi::tanggal($realisasi) : ($m->penyaluran ? 'Tidak tercatat' : 'Belum disalurkan')],
         ['Mulai cicil', Fungsi::tanggal($m->startcicil)],
         ['Tanggal jatuh tempo', Fungsi::tanggal($jatuhTempo)],
         ['Pinjaman pokok', Fungsi::rupiah($m->pinjpokok)],

@@ -1,7 +1,7 @@
 @php use App\Support\Fungsi; @endphp
-<x-layouts.app :judul="'Penyaluran '.$k->no_kontrak" :subjudul="$k->nama_peminjam.' · '.Fungsi::tanggal($d->tanggal, 'd F Y')">
+<x-layouts.app :judul="'Penyaluran '.$k->no_kontrak" :subjudul="$k->nama_peminjam.($d->tanggal ? ' · '.Fungsi::tanggal($d->tanggal, 'd F Y') : '')">
     <div class="mb-6 flex flex-wrap items-center gap-3">
-        <x-tombol :href="route('penyaluran', ['tahun' => $d->tanggal->year])" varian="sekunder" ikon="kembali">Kembali ke daftar penyaluran</x-tombol>
+        <x-tombol :href="route('penyaluran', ['tahun' => $d->tahun])" varian="sekunder" ikon="kembali">Kembali ke daftar penyaluran</x-tombol>
         <x-tombol :href="route('kontrak.lihat', $k)" varian="sekunder">Lihat kontrak</x-tombol>
         <x-tombol :href="route('kartu-piutang', ['kontrak' => $k->no_kontrak])" varian="sekunder">Kartu piutang</x-tombol>
     </div>
@@ -10,7 +10,7 @@
         <div class="rp-kartu-ringkas" style="background:#FFFFFF; box-shadow: inset 0 0 0 1px #E2E8F0">
             <p class="rp-kr-label" style="color:#1B2A6B">Jumlah disalurkan</p>
             <p class="rp-kr-nilai" style="color:#1B2A6B">{{ Fungsi::rupiah($d->jumlah) }}</p>
-            <p class="rp-kr-ket">{{ Fungsi::tanggal($d->tanggal, 'd F Y') }}</p>
+            <p class="rp-kr-ket">{{ $d->tanggal ? Fungsi::tanggal($d->tanggal, 'd F Y') : 'Tanggal penyaluran tidak tercatat' }}</p>
         </div>
         <div class="rp-kartu-ringkas" style="background:#FFFFFF; box-shadow: inset 0 0 0 1px #E2E8F0">
             <p class="rp-kr-label" style="color:#1B2A6B">Penerima</p>
@@ -28,7 +28,7 @@
         <x-kartu judul="Data penyaluran">
             <dl class="text-sm">
                 @foreach ([
-                    ['Tanggal', Fungsi::tanggal($d->tanggal)], ['Jumlah', Fungsi::rupiah($d->jumlah)], ['Dari rekening', $d->rekening?->nama ?? '–'],
+                    ['Tanggal penyaluran', Fungsi::tanggal($d->tanggal)], ['Jumlah', Fungsi::rupiah($d->jumlah)], ['Dari rekening', $d->rekening?->nama ?? '–'],
                     ['Bank tujuan', $d->bank_tujuan ?: '–'], ['No. rekening tujuan', $d->no_rekening_tujuan ?: '–'], ['Atas nama', $d->atas_nama ?: '–'],
                     ['No. referensi', $d->no_referensi ?: '–'],
                 ] as [$lbl, $isi])
@@ -40,7 +40,7 @@
         <x-kartu judul="Kontrak">
             <dl class="text-sm">
                 @foreach ([
-                    ['No. kontrak', $k->no_kontrak], ['Nama mitra', $k->nama_peminjam], ['Sektor', $k->sektor ?: '–'], ['Lokasi', trim($k->kabupaten.', '.$k->provinsi, ', ')],
+                    ['No. kontrak', $k->no_kontrak], ['Tanggal kontrak', Fungsi::tanggal($k->tglkontrak)], ['Nama mitra', $k->nama_peminjam], ['Sektor', $k->sektor ?: '–'], ['Lokasi', trim($k->kabupaten.', '.$k->provinsi, ', ')],
                     ['Pinjaman', Fungsi::rupiah($k->pinjpokok)], ['Cicilan per bulan', Fungsi::rupiah($k->cicilanperbln)], ['Status kontrak', $k->status],
                 ] as [$lbl, $isi])
                     <div class="flex justify-between gap-4 border-b border-slate-100 py-2"><dt class="text-slate-500">{{ $lbl }}</dt><dd class="text-right font-medium text-slate-800">{{ $isi }}</dd></div>

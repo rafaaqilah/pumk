@@ -26,7 +26,7 @@
             </div>
             <div x-ref="l2" x-show="langkah === 2" x-cloak>
                 <div class="rp-grid">
-                    <x-field name="tanggal_terima" label="Tanggal masuk" jenis="date" wajib :value="$ubah?->tanggal_terima?->toDateString() ?? now()->toDateString()" :max="now()->toDateString()" />
+                    <x-field name="tanggal_terima" label="Tanggal masuk" jenis="date" :wajib="! $ubah || $ubah->tanggal_terima" :value="$ubah ? $ubah->tanggal_terima?->toDateString() : now()->toDateString()" :hint="$ubah && ! $ubah->tanggal_terima ? 'Tidak tercatat di data lama. Isi hanya bila tanggalnya pasti.' : null" :max="now()->toDateString()" />
                     <x-field name="tanggal_kembali" label="Tanggal pengambilan" jenis="date" :value="$ubah?->tanggal_kembali?->toDateString()" :max="now()->toDateString()" data-min-dari="#f-tanggal_terima" />
                     <x-field name="keterangan" label="Keterangan" class="rp-penuh" :value="$ubah?->keterangan" />
                 </div>

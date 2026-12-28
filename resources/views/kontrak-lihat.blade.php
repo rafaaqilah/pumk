@@ -35,7 +35,7 @@
                     $baris('Nomor kontrak', $k->no_kontrak),
                     $baris('Status kontrak', $k->status),
                     $baris('Tanggal kontrak', Fungsi::tanggal($k->tglkontrak)),
-                    $baris('Tanggal realisasi', $realisasi ? Fungsi::tanggal($realisasi).($k->tanggal_realisasi ? ' (diubah manual)' : ' (otomatis dari penyaluran)') : 'Belum disalurkan'),
+                    $baris('Tanggal realisasi', $realisasi ? Fungsi::tanggal($realisasi).($k->tanggal_realisasi ? ' (diubah manual)' : ' (otomatis dari penyaluran)') : ($k->penyaluran ? 'Tidak tercatat' : 'Belum disalurkan')),
                     $baris('Mulai cicil', Fungsi::tanggal($k->startcicil)),
                     $baris('Tanggal jatuh tempo', Fungsi::tanggal($jatuhTempo).' (angsuran ke-'.$k->lama_pinjam.')'),
                     $baris('Lama pinjaman', $k->lama_pinjam.' bulan'),
@@ -60,7 +60,7 @@
                     <dd class="text-xs text-slate-500">Mulai Kurang Lancar (telat &gt; {{ config('tjsl.kolektibilitas.Lancar.sampai_hari') }} hari) sampai Macet</dd>
                 </div>
                 <div><dt class="text-xs text-slate-500">Sudah dibayar</dt><dd class="font-medium tabular-nums text-slate-800">{{ Fungsi::rupiah($posisi['angsuran_jumlah']) }}</dd></div>
-                <div><dt class="text-xs text-slate-500">Penyaluran dana</dt><dd class="font-medium text-slate-800">{{ $k->penyaluran ? Fungsi::rupiah($k->penyaluran->jumlah).' · '.Fungsi::tanggal($k->penyaluran->tanggal) : 'Belum disalurkan' }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Penyaluran dana</dt><dd class="font-medium text-slate-800">{{ $k->penyaluran ? Fungsi::rupiah($k->penyaluran->jumlah).($k->penyaluran->tanggal ? ' · '.Fungsi::tanggal($k->penyaluran->tanggal) : '') : 'Belum disalurkan' }}</dd></div>
                 <div><dt class="text-xs text-slate-500">Akun Portal Mitra</dt><dd class="font-medium text-slate-800">{{ $k->pengguna ? ($k->pengguna->aktif ? 'Aktif' : 'Nonaktif') : 'Belum ada akun' }}</dd></div>
             </dl>
         </x-kartu>

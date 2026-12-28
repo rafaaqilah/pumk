@@ -213,9 +213,21 @@
         @else
             <div class="overflow-x-auto">
                 <table class="tabel">
-                    <thead><tr><th>Tanggal survei</th><th>No. proposal</th><th>Pemohon</th><th>Wilayah</th><th class="angka">Usulan pinjaman</th><th>Status</th><th class="aksi">Aksi</th></tr></thead>
+                    <thead><tr><th>Tanggal survei</th><th>Nomor</th><th>Pemohon</th><th>Wilayah</th><th class="angka">Usulan pinjaman</th><th>Status</th><th class="aksi">Aksi</th></tr></thead>
                     <tbody>
                     @forelse ($daftarSurvei as $s)
+                        @if ($s instanceof \App\Models\Mitra)
+                            <tr>
+                                <td class="whitespace-nowrap">{{ Fungsi::tanggal($s->tglSurvey) }}</td>
+                                <td class="whitespace-nowrap"><a href="{{ route('mitra.lihat', $s) }}" class="tautan font-mono text-xs">Kontrak {{ $s->no_kontrak }}</a><p class="rp-sub">Data lama PKBL</p></td>
+                                <td style="min-width: 160px"><a href="{{ route('mitra.lihat', $s) }}" class="rp-utama hover:underline">{{ $s->nama_peminjam }}</a></td>
+                                <td>{{ $s->kabupaten }}<p class="rp-sub">{{ $s->provinsi }}</p></td>
+                                <td class="angka">–</td>
+                                <td><x-status nilai="Diterima">Diterima</x-status>@if (trim((string) $s->hasil) !== '')<p class="rp-sub">Hasil evaluasi: {{ strtoupper(trim($s->hasil)) }}</p>@endif</td>
+                                <td class="aksi"><a href="{{ route('mitra.lihat', $s) }}" class="tautan text-xs">Lihat</a></td>
+                            </tr>
+                            @continue
+                        @endif
                         @php $lbl = \App\Http\Controllers\ProposalController::label($s->proposal->status); @endphp
                         <tr>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($s->tanggal) }}</td>

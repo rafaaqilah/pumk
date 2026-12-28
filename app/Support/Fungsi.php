@@ -226,9 +226,10 @@ class Fungsi
         $setelah = array_filter(self::setoran($tanggal, null), fn ($s) => $s['pokok'] || $s['jasa'] || $s['lebih']);
         $kosongDiMitra = fn (Mitra $k) => $k->status === 'Lunas' && $k->angpokok < $k->pinjpokok; // LUNAS, tetapi angsurannya hanya ada di kartu
         $sampai = $daftar->contains(fn ($k) => isset($setelah[$k->no_kontrak]) || $kosongDiMitra($k)) ? self::setoran(null, $tanggal) : [];
-        $salur = DB::table('penyaluran')->where('tanggal', '<=', $tanggal)
-            ->where(fn ($q) => $q->whereNotNull('id_transaksi')->orWhere('keterangan', 'Data lama')) // penyaluran baru dihitung setelah dijurnal
-            ->when($daftar->count() < 500, fn ($q) => $q->whereIn('id_mitra', $daftar->pluck('id')))->pluck('id', 'id_mitra');
+        $salur = DB::table('penyaluran')->join('mitra', 'mitra.id', '=', 'penyaluran.id_mitra')
+            ->whereRaw('COALESCE(penyaluran.tanggal, mitra.tglkontrak) <= ?', [$tanggal]) // tanggal penyaluran data lama tidak tercatat
+            ->where(fn ($q) => $q->whereNotNull('penyaluran.id_transaksi')->orWhere('penyaluran.keterangan', 'Data lama')) // penyaluran baru dihitung setelah dijurnal
+            ->when($daftar->count() < 500, fn ($q) => $q->whereIn('penyaluran.id_mitra', $daftar->pluck('id')))->pluck('penyaluran.id', 'penyaluran.id_mitra');
         $nol = ['pokok' => 0, 'jasa' => 0, 'lebih' => 0];
 
         return $daftar->mapWithKeys(function (Mitra $k) use ($setelah, $sampai, $salur, $kosongDiMitra, $nol) {
@@ -373,14 +374,14 @@ class Fungsi
     {
         $no = $kontrak->no_kontrak;
         $baris = collect();
-        $buat = fn (Carbon $tgl, ?string $bukti, string $jenis, ?string $ket, int $salur, int $pokok, int $jasa, int $lebih, ?string $rekening) => [
+        $buat = fn (?\Carbon\CarbonInterface $tgl, ?string $bukti, string $jenis, ?string $ket, int $salur, int $pokok, int $jasa, int $lebih, ?string $rekening) => [
             'jurnal' => (object) ['tanggal' => $tgl, 'nobukti' => $bukti, 'jenis' => $jenis, 'keterangan' => $ket],
             'tambah_pokok' => $salur, 'bayar_pokok' => $pokok, 'bayar_jasa' => $jasa, 'lebih' => $lebih, 'rekening' => $rekening,
         ];
 
         $penyaluran = $kontrak->penyaluran()->with('jurnal')->first();
-        if ($penyaluran && $penyaluran->tanggal->toDateString() <= $tanggal) {
-            $baris->push($buat($penyaluran->tanggal->copy(), $penyaluran->jurnal?->nobukti, 'Penyaluran', null, self::sen($kontrak->pinjpokok), 0, 0, 0, $penyaluran->rekening_sumber));
+        if ($penyaluran && ($penyaluran->tanggal ?? $kontrak->tglkontrak)->toDateString() <= $tanggal) {
+            $baris->push($buat($penyaluran->tanggal?->copy(), $penyaluran->jurnal?->nobukti, 'Penyaluran', null, self::sen($kontrak->pinjpokok), 0, 0, 0, $penyaluran->rekening_sumber));
         }
 
         $pk = str_ends_with($no, '-PK');
@@ -405,7 +406,7 @@ class Fungsi
         $sisaPokok = $posisi['angsuran_pokok'] - $baris->sum('bayar_pokok');
         $sisaJasa = $posisi['angsuran_jasa'] - $baris->sum('bayar_jasa');
         if ($posisi['disalurkan'] && ($sisaPokok || $sisaJasa) && $baris->isNotEmpty()) {
-            $baris->push($buat($baris->last()['jurnal']->tanggal, null, 'Selisih data lama', 'angsuran di data mitra tidak sama dengan jumlah kartu', 0, $sisaPokok, $sisaJasa, 0, null));
+            $baris->push($buat(null, null, 'Selisih data lama', 'angsuran di data mitra tidak sama dengan jumlah kartu', 0, $sisaPokok, $sisaJasa, 0, null));
         }
 
         $saldoPokok = 0;

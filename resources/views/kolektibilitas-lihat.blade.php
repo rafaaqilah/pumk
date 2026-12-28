@@ -69,7 +69,7 @@
                     $perilaku['awal'] ? ['Lunas, tanggal bayar tidak tercatat', $perilaku['awal'].' angsuran', null] : null,
                     ['Belum dibayar (tertunggak)', $perilaku['tertunggak'].' angsuran', $perilaku['tertunggak'] ? '#B91C1C' : null],
                     ['Total sudah dibayar', Fungsi::rupiah($p['angsuran_jumlah']), null],
-                    ['Pembayaran terakhir', $pembayaran->isNotEmpty() ? Fungsi::tanggal($pembayaran->last()['jurnal']->tanggal) : '–', null],
+                    ['Pembayaran terakhir', Fungsi::tanggal($pembayaran->last(fn ($r) => $r['jurnal']->tanggal)['jurnal']->tanggal ?? null), null],
                     ['Tanggal mutasi bermasalah', $bermasalah ? Fungsi::tanggal($bermasalah) : 'Tidak bermasalah', $bermasalah ? '#B91C1C' : null],
                 ]) as [$lbl, $isi, $warna])
                     <div class="flex justify-between gap-4 border-b border-slate-100 py-2"><dt class="text-slate-500">{{ $lbl }}</dt><dd class="text-right font-medium" style="color: {{ $warna ?? '#1E293B' }}">{{ $isi }}</dd></div>

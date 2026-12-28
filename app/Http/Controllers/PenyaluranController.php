@@ -28,15 +28,15 @@ class PenyaluranController extends Controller
         $tahun = (int) ($filter['tahun'] ?? now()->year);
 
         if ($request->query('unduh') === 'excel') {
-            $daftar = Penyaluran::query()->with(['kontrak', 'jurnal', 'rekening'])->whereYear('tanggal', $tahun)->orderBy('tanggal')->get();
+            $daftar = Penyaluran::query()->with(['kontrak', 'jurnal', 'rekening'])->tahun($tahun)->orderByRaw('COALESCE(penyaluran.tanggal, mitra.tglkontrak)')->get();
 
             return Fungsi::excel('Penyaluran '.$tahun, [[
                 'nama' => 'Penyaluran', 'judul' => ['DATA PENYALURAN PINJAMAN MITRA BINAAN', 'Tahun '.$tahun],
-                'kolom' => ['Tanggal', 'NK', 'Nama', 'Sektor', 'Kabupaten/kota', 'Provinsi', 'Dari rekening', 'Bank tujuan', 'No rekening', 'Atas nama', 'Referensi', 'Jumlah', 'No jurnal'],
+                'kolom' => ['Tanggal penyaluran', 'Tanggal kontrak', 'NK', 'Nama', 'Sektor', 'Kabupaten/kota', 'Provinsi', 'Dari rekening', 'Bank tujuan', 'No rekening', 'Atas nama', 'Referensi', 'Jumlah', 'No jurnal'],
                 'baris' => [
-                    ...$daftar->map(fn ($d) => [$d->tanggal->format('d/m/Y'), $d->no_kontrak, $d->kontrak->nama_peminjam, $d->kontrak->sektor, $d->kontrak->kabupaten, $d->kontrak->provinsi,
+                    ...$daftar->map(fn ($d) => [(string) $d->tanggal?->format('d/m/Y'), $d->kontrak->tglkontrak?->format('d/m/Y'), $d->no_kontrak, $d->kontrak->nama_peminjam, $d->kontrak->sektor, $d->kontrak->kabupaten, $d->kontrak->provinsi,
                         (string) $d->rekening?->nama, $d->bank_tujuan, (string) $d->no_rekening_tujuan, (string) $d->atas_nama, (string) $d->no_referensi, Fungsi::rp(Fungsi::sen($d->jumlah)), (string) $d->jurnal?->nobukti])->all(),
-                    ['sel' => ['Jumlah', $daftar->count().' mitra', '', '', '', '', '', '', '', '', '', Fungsi::rp($daftar->sum(fn ($d) => Fungsi::sen($d->jumlah))), ''], 'gaya' => 'total'],
+                    ['sel' => ['Jumlah', $daftar->count().' mitra', '', '', '', '', '', '', '', '', '', '', Fungsi::rp($daftar->sum(fn ($d) => Fungsi::sen($d->jumlah))), ''], 'gaya' => 'total'],
                 ],
             ]]);
         }
@@ -44,9 +44,9 @@ class PenyaluranController extends Controller
         return view('penyaluran', [
             'belumDisalurkan' => Mitra::query()->status('Aktif')->doesntHave('penyaluran')->orderBy('tglkontrak')->get(),
             'daftar' => Penyaluran::query()->with(['kontrak', 'jurnal', 'rekening', 'pencatat'])
-                ->whereYear('tanggal', $tahun)
+                ->tahun($tahun)
                 ->when($filter['cari'] ?? null, fn ($q, $v) => $q->whereHas('kontrak', fn ($k) => $k->cari($v)))
-                ->orderByDesc('tanggal')->orderByDesc('id')->get(),
+                ->orderByRaw('COALESCE(penyaluran.tanggal, mitra.tglkontrak) DESC')->orderByDesc('penyaluran.id')->get(),
             'tahun' => $tahun,
             'cari' => $filter['cari'] ?? null,
             'pilihKontrak' => $request->string('kontrak')->toString() ?: null,

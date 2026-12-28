@@ -68,11 +68,11 @@
         </form>
         <div class="overflow-x-auto">
             <table class="tabel">
-                <thead><tr><th>Tanggal</th><th>NK</th><th>Mitra</th><th>Wilayah</th><th class="angka">Jumlah</th><th class="aksi">Aksi</th></tr></thead>
+                <thead><tr><th>Tanggal penyaluran</th><th>NK</th><th>Mitra</th><th>Wilayah</th><th class="angka">Jumlah</th><th class="aksi">Aksi</th></tr></thead>
                 <tbody>
                     @forelse ($daftar as $d)
                         <tr>
-                            <td class="whitespace-nowrap">{{ Fungsi::tanggal($d->tanggal) }}</td>
+                            <td class="whitespace-nowrap">{{ Fungsi::tanggal($d->tanggal) }}@if (! $d->tanggal)<p class="rp-sub">Tgl. kontrak {{ Fungsi::tanggal($d->kontrak->tglkontrak) }}</p>@endif</td>
                             <td class="font-semibold"><a class="tautan" href="{{ route('penyaluran.lihat', $d) }}">{{ $d->no_kontrak }}</a></td>
                             <td style="min-width: 160px"><a href="{{ route('penyaluran.lihat', $d) }}" class="rp-utama hover:underline">{{ $d->kontrak->nama_peminjam }}</a><p class="rp-sub">{{ $d->kontrak->sektor }}</p></td>
                             <td>{{ $d->kontrak->kabupaten }}<p class="rp-sub">{{ $d->kontrak->provinsi }}</p></td>

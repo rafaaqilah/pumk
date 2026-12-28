@@ -27,7 +27,7 @@ class JaminanController extends Controller
             ->when($filter['cari'] ?? null, fn ($q, $v) => $q->whereHas('kontrak', fn ($k) => $k->cari($v)))
             ->when(($filter['status'] ?? null) === 'Disimpan', fn ($q) => $q->whereNull('tanggal_kembali'))
             ->when(($filter['status'] ?? null) === 'Dikembalikan', fn ($q) => $q->whereNotNull('tanggal_kembali'))
-            ->orderByDesc('tanggal_terima')
+            ->orderByDesc('tanggal_terima')->orderByDesc('id')
             ->paginate(25)->withQueryString();
 
         // Pilihan kontrak: kontrak aktif yang BELUM punya jaminan (agar daftar tidak menumpuk).
@@ -56,14 +56,15 @@ class JaminanController extends Controller
         return $this->index($request)->with(['halaman' => 'form', 'ubah' => $jaminan->load('kontrak')]);
     }
 
-    private function aturan(): array
+    /** Tanggal masuk jaminan lama tidak tercatat di PKBL, jadi boleh tetap kosong saat diubah. */
+    private function aturan(bool $bolehKosong = false, ?string $terima = null): array
     {
         return [
             'jenis' => ['required', 'string', 'max:50'],
             'tempat_simpan' => ['nullable', 'string', 'max:255'],
             'alamat_jaminan' => ['nullable', 'string', 'max:255'],
-            'tanggal_terima' => ['required', 'date', 'before_or_equal:today'],
-            'tanggal_kembali' => ['nullable', 'date', 'before_or_equal:today', 'after_or_equal:tanggal_terima'],
+            'tanggal_terima' => [$bolehKosong ? 'nullable' : 'required', 'date', 'before_or_equal:today'],
+            'tanggal_kembali' => ['nullable', 'date', 'before_or_equal:today', ...($bolehKosong && ! $terima ? [] : ['after_or_equal:tanggal_terima'])],
             'keterangan' => ['nullable', 'string', 'max:255'],
         ];
     }
@@ -107,7 +108,7 @@ class JaminanController extends Controller
 
     public function ubah(Request $request, Jaminan $jaminan): RedirectResponse
     {
-        $data = $request->validate($this->aturan(), self::PESAN);
+        $data = $request->validate($this->aturan($jaminan->tanggal_terima === null, $request->input('tanggal_terima')), self::PESAN);
         if ($galat = $this->cekPengambilan($jaminan->kontrak, $data['tanggal_kembali'] ?? null)) {
             return back()->withInput()->withErrors(['tanggal_kembali' => $galat]);
         }

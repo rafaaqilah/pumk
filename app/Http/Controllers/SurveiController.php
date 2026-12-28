@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Mitra;
 use App\Models\Proposal;
 use App\Models\Survei;
 use App\Support\Fungsi;
@@ -24,7 +25,6 @@ class SurveiController extends Controller
             'cari' => ['nullable', 'string', 'max:100'],
             'buka' => ['nullable', 'integer'],
         ]);
-        $tab = $filter['tab'] ?? 'survei';
         $tahun = $filter['tahun'] ?? null;
         $cari = $filter['cari'] ?? null;
         $menunggu = ProposalController::KELOMPOK['menunggu']['status'];
@@ -38,12 +38,23 @@ class SurveiController extends Controller
         $menungguKeputusan = $proposalDasar()->has('survei')
             ->with(['survei' => fn ($q) => $q->orderByDesc('tanggal')->orderByDesc('id')])
             ->orderBy('tanggal')->orderBy('id')->get();
-        // Tab 3: riwayat survei
-        $daftarSurvei = Survei::query()->with('proposal')
+        // Tanpa pilihan tab: bila tidak ada yang perlu dikerjakan, langsung ke riwayat
+        $tab = $filter['tab'] ?? ($perluSurvei->isEmpty() && $menungguKeputusan->isEmpty() ? 'riwayat' : 'survei');
+        // Tab 3: riwayat survei aplikasi + tanggal survei mitra lama PKBL (hanya dibaca dari tabel mitra, tidak disalin)
+        $gabungan = Survei::query()->selectRaw("'baru' as sumber, id, tanggal as urut")
             ->when($tahun, fn ($q) => $q->whereYear('tanggal', $tahun))
             ->when($cari, fn ($q, $v) => $q->whereHas('proposal', fn ($p) => $p->where('nama', 'like', "%{$v}%")->orWhere('nomor', 'like', "%{$v}%")))
-            ->orderByDesc('tanggal')->orderByDesc('id')
-            ->paginate(25)->withQueryString();
+            ->toBase()
+            ->unionAll(Mitra::query()->surveiLama()->cari($cari)
+                ->when($tahun, fn ($q) => $q->whereYear('mitra.tglSurvey', $tahun))
+                ->selectRaw("'lama' as sumber, mitra.id, mitra.tglSurvey as urut")->toBase());
+        $daftarSurvei = DB::query()->fromSub($gabungan, 'g')->orderByDesc('urut')->orderByDesc('id')->paginate(25)->withQueryString();
+        $id = $daftarSurvei->getCollection()->groupBy('sumber')->map->pluck('id');
+        $isi = [
+            'baru' => Survei::query()->with('proposal')->findMany($id['baru'] ?? [])->keyBy('id'),
+            'lama' => Mitra::query()->findMany($id['lama'] ?? [])->keyBy('id'),
+        ];
+        $daftarSurvei->setCollection($daftarSurvei->getCollection()->map(fn ($b) => $isi[$b->sumber][$b->id]));
 
         return view('survei', [
             'tab' => $tab,
