@@ -8,7 +8,7 @@
                 @csrf
                 <input type="hidden" name="mode" value="{{ $ubah ? 'ubah' : 'tambah' }}">
                 <x-field name="kode" label="Kode" wajib :value="$ubah?->korek" :readonly="(bool) $ubah" />
-                <x-field name="nama" label="Nama akun" wajib :value="$ubah?->nama" class="md:col-span-2" />
+                <x-field name="nama" label="Nama akun" wajib :value="$ubah?->nama_asli" class="md:col-span-2" />
                 <x-field name="golongan" label="Golongan" jenis="select" wajib :value="$ubah?->golongan" :opsi="array_combine(\App\Models\Akun::GOLONGAN, \App\Models\Akun::GOLONGAN)" />
                 <x-field name="posisi" label="Saldo normal" jenis="select" wajib :kosong="false" :value="$ubah?->posisi" :opsi="['D' => 'Debet', 'K' => 'Kredit']" />
                 <div class="flex flex-col justify-end gap-1 text-sm">
@@ -31,7 +31,7 @@
                     @foreach ($daftar as $a)
                         <tr>
                             <td class="font-mono text-xs">{{ $a->korek }}</td>
-                            <td>{{ $a->nama }}</td>
+                            <td>{{ $a->nama_asli }}</td>
                             <td>{{ $a->posisi === 'D' ? 'Debet' : 'Kredit' }}</td>
                             <td><x-status :nilai="$a->aktif ? 'Aktif' : 'Nonaktif'" /></td>
                             <td class="aksi">@if ($akt)<a class="tautan text-xs" href="{{ route('akun.edit', $a) }}">Ubah</a>@endif</td>

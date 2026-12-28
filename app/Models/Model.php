@@ -124,6 +124,12 @@ class Akun extends Model
         return $kode;
     }
 
+    /** Nama persis seperti di PKBL (tanpa spasi di depan dan belakang). */
+    public function getNamaAsliAttribute(): string
+    {
+        return trim((string) $this->deskripsiAkun);
+    }
+
     /** Nama singkat. Nama bawaan PKBL ditulis berjenjang ("Aktiva Lancar/Kas & Setara Kas/Bank/BRI") dan diawali spasi. */
     public function getNamaAttribute(): string
     {

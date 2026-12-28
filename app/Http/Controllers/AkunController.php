@@ -41,7 +41,7 @@ class AkunController extends Controller
     {
         $data = $request->validate([
             'kode' => ['required', 'string', 'max:20', 'regex:/^[0-9A-Za-z\-\.]+$/'],
-            'nama' => ['required', 'string', 'max:150'],
+            'nama' => ['required', 'string', 'max:255'],
             'golongan' => ['required', Rule::in(Akun::GOLONGAN)],
             'posisi' => ['required', Rule::in(['D', 'K'])],
             'aktif' => ['nullable', 'boolean'],
@@ -63,8 +63,8 @@ class AkunController extends Controller
             return back()->withInput()->with('galat', "Akun {$data['kode']} dipakai jurnal otomatis dan tidak boleh dinonaktifkan.");
         }
 
-        // Nama bawaan PKBL (berjenjang) hanya diganti bila namanya memang diubah
-        $nama = $lama && $lama->nama === $data['nama'] ? $lama->deskripsiAkun : $data['nama'];
+        // Nama bawaan PKBL (diawali spasi) hanya diganti bila namanya memang diubah
+        $nama = $lama && $lama->nama_asli === trim($data['nama']) ? $lama->deskripsiAkun : $data['nama'];
         Akun::updateOrCreate(['korek' => $data['kode']], ['deskripsiAkun' => $nama] + Arr::only($data, ['golongan', 'posisi', 'kas', 'aktif']));
 
         return redirect()->route('akun')->with('sukses', "Akun {$data['kode']} · {$data['nama']} tersimpan.");
