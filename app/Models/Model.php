@@ -244,6 +244,16 @@ class Mitra extends Model
         'tanggal_kontrak' => 'tglkontrak', 'mulai_cicil' => 'startcicil', 'lama_bulan' => 'lama_pinjam', 'persen_jasa' => 'jasa', 'no_briva' => 'VA',
     ];
 
+    /**
+     * Tanggal proposal yang bisa dipercaya. 3.155 mitra lama berisi 1999-12-22 (isian bawaan sistem lama), sebagian lagi
+     * kosong, setelah tanggal kontrak, atau lebih dari 3 tahun sebelumnya: semuanya dianggap tidak tercatat (NULL).
+     */
+    public const SQL_TGL_PROPOSAL = "CASE WHEN mitra.tglproposal >= '1980-01-01' AND mitra.tglproposal <> '1999-12-22'
+        AND mitra.tglproposal <= mitra.tglkontrak AND DATEDIFF(mitra.tglkontrak, mitra.tglproposal) <= 1095 THEN mitra.tglproposal END";
+
+    /** Data PKBL berakhir Juni 2024. */
+    private const AKHIR_PKBL = '2024-06-30';
+
     /** Status kontrak dibaca dari kolektibilitas, tdkbermasalah, dan angsuran. */
     public const SQL_STATUS = "CASE WHEN UPPER(TRIM(mitra.kolektibilitas)) = 'LUNAS' THEN 'Lunas'
         WHEN UPPER(TRIM(mitra.tdkbermasalah)) = 'WO' THEN 'Hapus Buku'
@@ -425,6 +435,29 @@ class Mitra extends Model
     {
         return $query->when($provinsi, fn ($q, $v) => $q->whereIn('lokasiUsaha', Wilayah::lokasiProvinsi($v)))
             ->when($kabupaten, fn ($q, $v) => $q->where('lokasiUsaha', Wilayah::lokasi($v)));
+    }
+
+    /** Mitra lama PKBL yang proposalnya tidak tersimpan satu per satu. */
+    public function scopeProposalLama(Builder $query): Builder
+    {
+        return $query->whereNull('mitra.id_proposal')->where('mitra.tglkontrak', '<=', self::AKHIR_PKBL);
+    }
+
+    /** Aturannya sama dengan SQL_TGL_PROPOSAL. */
+    public function getTanggalProposalAttribute(): ?\Illuminate\Support\Carbon
+    {
+        [$p, $k] = [$this->tglproposal, $this->tglkontrak];
+        $wajar = $p && $k && $p->year >= 1980 && $p->toDateString() !== '1999-12-22' && $p->lte($k) && $p->diffInDays($k) <= 1095;
+
+        return $wajar ? \Illuminate\Support\Carbon::parse($p->toDateString()) : null;
+    }
+
+    /** Baru / Lanjutan menurut data lama (tulisannya beragam, sebagian besar hanya "0"). */
+    public function getJenisProposalAttribute(): ?string
+    {
+        $isi = strtoupper(trim((string) $this->barulanjutan));
+
+        return str_starts_with($isi, 'LAN') ? 'Lanjutan' : ($isi === 'BARU' ? 'Baru' : null);
     }
 
     public function scopeSektor(Builder $query, ?string $sektor): Builder

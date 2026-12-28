@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Mitra;
 use App\Models\Proposal;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
@@ -71,22 +72,38 @@ class ProposalController extends Controller
             ->when($filter['lokasi'] ?? null, fn ($q, $v) => $q->where('kabupaten', $v))
             ->when($filter['cari'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('nama', 'like', "%{$v}%")->orWhere('nomor', 'like', "%{$v}%")));
 
+        // Mitra lama PKBL ikut tampil sebagai proposal yang sudah diterima (hanya dibaca dari tabel mitra, tidak disalin).
+        $lama = fn () => Mitra::query()->proposalLama()->cari($filter['cari'] ?? null)
+            ->when($filter['tahun'] ?? null, fn ($q, $v) => $q->whereRaw('YEAR('.Mitra::SQL_TGL_PROPOSAL.') = ?', [$v]))
+            ->when($filter['lokasi'] ?? null, fn ($q, $v) => $q->wilayah(null, $v));
+
         // Daftar semua proposal (bisa disaring per status). Survei & keputusan dicatat di menu Survei.
-        $daftarProposal = $dasar()
-            ->withCount('survei')
-            ->with(['kontrak:id,nokontrak,id_proposal', 'penilai:id,nama'])
-            ->when($filter['kelompok'] ?? null, fn ($q, $v) => $q->whereIn('status', self::KELOMPOK[$v]['status']))
-            ->orderByDesc('tanggal')->orderByDesc('id')
+        $gabungan = $dasar()->selectRaw("'baru' as sumber, id, tanggal as urut")
+            ->when($filter['kelompok'] ?? null, fn ($q, $v) => $q->whereIn('status', self::KELOMPOK[$v]['status']))->toBase();
+        if (in_array($filter['kelompok'] ?? null, [null, 'diterima'], true)) {
+            $gabungan->unionAll($lama()->selectRaw("'lama' as sumber, mitra.id, mitra.tglkontrak as urut")->toBase());
+        }
+        $daftarProposal = DB::query()->fromSub($gabungan, 'g')
+            ->orderBy('sumber')->orderByDesc('urut')->orderByDesc('id')
             ->paginate(25)->withQueryString();
+        $id = $daftarProposal->getCollection()->groupBy('sumber')->map->pluck('id');
+        $isi = [
+            'baru' => Proposal::query()->findMany($id['baru'] ?? [])->keyBy('id'),
+            'lama' => Mitra::query()->findMany($id['lama'] ?? [])->keyBy('id'),
+        ];
+        $daftarProposal->setCollection($daftarProposal->getCollection()->map(fn ($b) => $isi[$b->sumber][$b->id]));
+        $jumlahLama = $lama()->count();
 
         $perStatus = $dasar()->selectRaw('status, count(*) as jumlah')->groupBy('status')->pluck('jumlah', 'status');
         $jumlahKelompok = collect(self::KELOMPOK)->map(fn ($k) => (int) collect($k['status'])->sum(fn ($st) => $perStatus[$st] ?? 0));
+        $jumlahKelompok['diterima'] += $jumlahLama;
 
         return view('proposal', [
             'daftarProposal' => $daftarProposal,
             'filter' => $filter,
             'jumlahKelompok' => $jumlahKelompok,
-            'jumlahSemua' => (int) $perStatus->sum(),
+            'jumlahSemua' => (int) $perStatus->sum() + $jumlahLama,
+            'jumlahLama' => $jumlahLama,
             'rekapLokasi' => \App\Support\DataPkbl::rekapProposalGabungan(),
         ]);
     }

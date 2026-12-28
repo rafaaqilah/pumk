@@ -135,12 +135,34 @@
                 <p class="border-b border-slate-100 px-6 py-3 text-sm text-slate-600">Lokasi: <span class="font-semibold text-slate-800">{{ $filter['lokasi'] }}</span> · <a href="{{ route('proposal') }}" class="tautan">Tampilkan semua</a></p>
             @endif
 
+            @if ($jumlahLama && in_array($kelompokAktif, [null, 'diterima'], true))
+                <p class="border-b border-slate-100 px-6 py-3 text-sm text-slate-600">Termasuk {{ Fungsi::angka($jumlahLama) }} mitra lama PKBL yang sudah jadi kontrak. Nilai disetujui diambil dari pokok pinjaman. Jumlah pengajuan tidak tercatat di PKBL, dan tanggal proposal yang tidak wajar ditulis "Tgl. tidak tercatat".</p>
+            @endif
+
                 {{-- ================= DATA PROPOSAL (Diterima & Ditolak) ================= --}}
                 <div class="overflow-x-auto">
                     <table class="tabel">
                         <thead><tr><th>No. proposal</th><th>Pemohon / usaha</th><th>Wilayah</th><th class="angka">Jumlah pengajuan</th><th class="angka">Nilai disetujui</th><th>Status seleksi</th><th class="aksi">Aksi</th></tr></thead>
                         <tbody>
                             @forelse ($daftarProposal as $p)
+                                @if ($p instanceof \App\Models\Mitra)
+                                    @php [$latar, $teks, $garis] = $warnaKelompok['diterima']; $tglProposal = $p->tanggal_proposal; @endphp
+                                    <tr>
+                                        <td class="whitespace-nowrap"><a href="{{ route('mitra.lihat', $p) }}" class="tautan font-mono text-xs">Kontrak {{ $p->no_kontrak }}</a><p class="rp-sub">{{ $tglProposal ? Fungsi::tanggal($tglProposal) : 'Tgl. tidak tercatat' }}{{ $p->jenis_proposal ? ' · '.$p->jenis_proposal : '' }}</p></td>
+                                        <td style="min-width: 170px"><a href="{{ route('mitra.lihat', $p) }}" class="rp-utama hover:underline">{{ $p->nama_peminjam }}</a><p class="rp-sub">{{ trim((string) $p->namaPerusahaan, " -0") !== '' ? $p->namaPerusahaan.' · ' : '' }}{{ $p->sektor }}</p></td>
+                                        <td style="min-width: 130px">{{ $p->kabupaten }}<p class="rp-sub">{{ $p->provinsi }}</p></td>
+                                        <td class="angka">–</td>
+                                        <td class="angka font-semibold" style="color:#172B66">{{ Fungsi::angka($p->pinjpokok) }}</td>
+                                        <td style="min-width: 170px">
+                                            <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold" style="background: {{ $latar }}; color: {{ $teks }}; box-shadow: inset 0 0 0 1px {{ $garis }}">
+                                                <span class="h-1.5 w-1.5 rounded-full" style="background: {{ $teks }}; margin-right: 6px"></span>Diterima
+                                            </span>
+                                            <p class="rp-sub">Data lama PKBL</p>
+                                        </td>
+                                        <td class="aksi"><a href="{{ route('mitra.lihat', $p) }}" class="tautan text-xs">Lihat</a></td>
+                                    </tr>
+                                    @continue
+                                @endif
                                 @php $kel = $PC::kelompok($p->status); [$latar, $teks, $garis] = $warnaKelompok[$kel]; @endphp
                                 <tr>
                                     <td class="whitespace-nowrap"><a href="{{ route('proposal.lihat', $p) }}" class="tautan font-mono text-xs">{{ $p->nomor }}</a><p class="rp-sub">{{ Fungsi::tanggal($p->tanggal) }} · {{ $p->jenis }}</p></td>
@@ -177,11 +199,11 @@
             <x-kartu rapat class="mt-6">
                 <div class="border-b border-slate-100 px-6 py-4">
                     <p class="text-sm font-semibold text-slate-800">Rekap proposal per lokasi</p>
-                    <p class="mt-1 text-sm text-slate-600">Gabungan data lama PKBL dan data yang dimasukkan di aplikasi, semua tahun. Klik lokasi untuk melihat daftar proposalnya. Data lama hanya berupa jumlah, jadi tidak muncul di daftar.</p>
+                    <p class="mt-1 text-sm text-slate-600">Gabungan data lama PKBL dan data yang dimasukkan di aplikasi, semua tahun. Klik lokasi untuk melihat daftar proposalnya. Rekap lama PKBL hanya berupa jumlah. Mitra lama di daftar atas tidak ikut dihitung di sini, supaya tidak dobel.</p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="tabel">
-                        <thead><tr><th>Lokasi</th><th class="angka">Proposal baru</th><th class="angka">Proposal lanjutan</th><th class="angka">Total proposal</th><th class="angka">Dari data lama</th><th class="angka">Survei</th><th class="angka">Monitoring</th><th class="angka">Penagihan</th></tr></thead>
+                        <thead><tr><th>Lokasi</th><th class="angka">Proposal baru</th><th class="angka">Proposal lanjutan</th><th class="angka">Total proposal</th><th class="angka">Dari rekap lama</th><th class="angka">Survei</th><th class="angka">Monitoring</th><th class="angka">Penagihan</th></tr></thead>
                         <tbody>
                             @foreach ($rekapLokasi as $r)
                                 <tr>
