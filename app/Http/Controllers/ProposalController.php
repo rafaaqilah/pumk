@@ -63,10 +63,12 @@ class ProposalController extends Controller
             'kelompok' => ['nullable', Rule::in(['menunggu', 'diterima', 'ditolak'])],
             'tahun' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'cari' => ['nullable', 'string', 'max:100'],
+            'lokasi' => ['nullable', 'string', 'max:60'],
         ]);
 
         $dasar = fn () => Proposal::query()
             ->when($filter['tahun'] ?? null, fn ($q, $v) => $q->whereYear('tanggal', $v))
+            ->when($filter['lokasi'] ?? null, fn ($q, $v) => $q->where('kabupaten', $v))
             ->when($filter['cari'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('nama', 'like', "%{$v}%")->orWhere('nomor', 'like', "%{$v}%")));
 
         // Daftar semua proposal (bisa disaring per status). Survei & keputusan dicatat di menu Survei.
@@ -85,7 +87,7 @@ class ProposalController extends Controller
             'filter' => $filter,
             'jumlahKelompok' => $jumlahKelompok,
             'jumlahSemua' => (int) $perStatus->sum(),
-            'rekapLama' => \App\Support\DataPkbl::rekapProposal(),
+            'rekapLokasi' => \App\Support\DataPkbl::rekapProposalGabungan(),
         ]);
     }
 

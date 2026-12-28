@@ -102,7 +102,7 @@
         @else
         @php
             $kelompokAktif = $filter['kelompok'] ?? null;
-            $saring = fn (array $q) => route('proposal', array_filter(array_merge(['tahun' => $filter['tahun'] ?? null, 'cari' => $filter['cari'] ?? null], $q)));
+            $saring = fn (array $q) => route('proposal', array_filter(array_merge(['tahun' => $filter['tahun'] ?? null, 'cari' => $filter['cari'] ?? null, 'lokasi' => $filter['lokasi'] ?? null], $q)));
             $kartu = [
                 [null, 'Semua proposal', $jumlahSemua, 'Seluruh calon Mitra Binaan', ['#FFFFFF', '#1B2A6B', '#E2E8F0'], []],
                 ['menunggu', 'Menunggu Survei', $jumlahKelompok['menunggu'], 'Belum diputuskan', $warnaKelompok['menunggu'], ['kelompok' => 'menunggu']],
@@ -128,8 +128,12 @@
                 <x-field name="cari" label="Cari" :value="$filter['cari'] ?? null" placeholder="Nomor atau nama" class="w-56" />
                 <x-field name="kelompok" label="Status" jenis="select" kosong="Semua" :value="$kelompokAktif" :opsi="['menunggu' => 'Menunggu Survei', 'diterima' => 'Diterima', 'ditolak' => 'Ditolak']" class="w-48" />
                 <x-field name="tahun" label="Tahun" jenis="number" :value="$filter['tahun'] ?? null" class="w-28" />
+                @if ($filter['lokasi'] ?? null)<input type="hidden" name="lokasi" value="{{ $filter['lokasi'] }}">@endif
                 <x-tombol-filter />
             </form>
+            @if ($filter['lokasi'] ?? null)
+                <p class="border-b border-slate-100 px-6 py-3 text-sm text-slate-600">Lokasi: <span class="font-semibold text-slate-800">{{ $filter['lokasi'] }}</span> · <a href="{{ route('proposal') }}" class="tautan">Tampilkan semua</a></p>
+            @endif
 
                 {{-- ================= DATA PROPOSAL (Diterima & Ditolak) ================= --}}
                 <div class="overflow-x-auto">
@@ -168,21 +172,27 @@
                 <div class="px-6 py-4">{{ $daftarProposal->links() }}</div>
         </x-kartu>
 
-        {{-- ================= REKAP PROPOSAL DATA LAMA (tabel proposal PKBL) ================= --}}
-        @if ($rekapLama)
+        {{-- ================= REKAP PER LOKASI (tabel proposal PKBL + data aplikasi) ================= --}}
+        @if ($rekapLokasi)
             <x-kartu rapat class="mt-6">
                 <div class="border-b border-slate-100 px-6 py-4">
-                    <p class="text-sm font-semibold text-slate-800">Rekap proposal data lama</p>
-                    <p class="mt-1 text-sm text-slate-600">Jumlah proposal per lokasi dari PKBL. Tahun dan nama pemohon tidak tercatat, jadi tidak ikut dihitung di kartu dan tabel di atas.</p>
+                    <p class="text-sm font-semibold text-slate-800">Rekap proposal per lokasi</p>
+                    <p class="mt-1 text-sm text-slate-600">Gabungan data lama PKBL dan data yang dimasukkan di aplikasi, semua tahun. Klik lokasi untuk melihat daftar proposalnya. Data lama hanya berupa jumlah, jadi tidak muncul di daftar.</p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="tabel">
-                        <thead><tr><th>Lokasi</th><th class="angka">Proposal baru</th><th class="angka">Proposal lanjutan</th><th class="angka">Survei</th><th class="angka">Monitoring</th><th class="angka">Penagihan</th></tr></thead>
+                        <thead><tr><th>Lokasi</th><th class="angka">Proposal baru</th><th class="angka">Proposal lanjutan</th><th class="angka">Total proposal</th><th class="angka">Dari data lama</th><th class="angka">Survei</th><th class="angka">Monitoring</th><th class="angka">Penagihan</th></tr></thead>
                         <tbody>
-                            @foreach ($rekapLama as $r)
+                            @foreach ($rekapLokasi as $r)
                                 <tr>
-                                    <td>{{ $r['nama'] }}</td>
-                                    @foreach ($r['nilai'] as $n)<td class="angka">{{ intdiv($n, 100) }}</td>@endforeach
+                                    <td><a href="{{ route('proposal', ['lokasi' => $r['lokasi']]) }}" class="tautan">{{ $r['lokasi'] }}</a></td>
+                                    <td class="angka">{{ $r['baru'] }}</td>
+                                    <td class="angka">{{ $r['lanjutan'] }}</td>
+                                    <td class="angka font-semibold">{{ $r['baru'] + $r['lanjutan'] }}</td>
+                                    <td class="angka">{{ $r['lama'] }}</td>
+                                    <td class="angka">{{ $r['survei'] }}</td>
+                                    <td class="angka">{{ $r['monitoring'] }}</td>
+                                    <td class="angka">{{ $r['penagihan'] }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

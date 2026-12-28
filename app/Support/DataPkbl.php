@@ -350,4 +350,43 @@ class DataPkbl
                 'nilai' => array_map(fn ($a) => $jumlah($b, $a) * 100, ['baru', 'lanjutan', 'survey', 'monitor', 'penagihan'])])
             ->filter(fn ($b) => array_sum($b['nilai']) > 0)->values()->all();
     }
+
+    /**
+     * Rekap proposal per lokasi: jumlah lama (tabel proposal PKBL) disambung dengan data aplikasi
+     * (proposal_mitra, survei, penagihan) lewat nama lokasi. Tabel proposal hanya dibaca.
+     *
+     * @return array<int, array{lokasi: string, baru: int, lanjutan: int, survei: int, monitoring: int, penagihan: int, lama: int}>
+     */
+    public static function rekapProposalGabungan(): array
+    {
+        $rekap = [];
+        $tambah = function (string $lokasi, string $kolom, int $jumlah) use (&$rekap) {
+            // PKBL menulis "kodya sumedang", padahal Sumedang adalah kabupaten.
+            $lokasi = $lokasi === 'Kota Sumedang' ? 'Kab. Sumedang' : $lokasi;
+            $rekap[$lokasi] ??= ['lokasi' => $lokasi, 'baru' => 0, 'lanjutan' => 0, 'survei' => 0, 'monitoring' => 0, 'penagihan' => 0, 'lama' => 0];
+            $rekap[$lokasi][$kolom] += $jumlah;
+        };
+
+        foreach (self::rekapProposal() as $b) {
+            [$baru, $lanjutan, $survei, $monitoring, $penagihan] = array_map(fn ($n) => intdiv($n, 100), $b['nilai']);
+            foreach (compact('baru', 'lanjutan', 'survei', 'monitoring', 'penagihan') as $kolom => $n) {
+                $tambah($b['nama'], $kolom, $n);
+            }
+            $tambah($b['nama'], 'lama', $baru + $lanjutan);
+        }
+        foreach (DB::table('proposal_mitra')->selectRaw('kabupaten, jenis, count(*) as n')->groupBy('kabupaten', 'jenis')->get() as $b) {
+            $tambah($b->kabupaten, $b->jenis === 'Lanjutan' ? 'lanjutan' : 'baru', (int) $b->n);
+        }
+        foreach (DB::table('survei')->join('proposal_mitra', 'proposal_mitra.id', '=', 'survei.id_proposal')
+            ->selectRaw('proposal_mitra.kabupaten, count(*) as n')->groupBy('proposal_mitra.kabupaten')->get() as $b) {
+            $tambah($b->kabupaten, 'survei', (int) $b->n);
+        }
+        foreach (DB::table('penagihan')->join('mitra', 'mitra.id', '=', 'penagihan.id_mitra')
+            ->selectRaw('mitra.lokasiUsaha as lokasi, count(*) as n')->groupBy('mitra.lokasiUsaha')->get() as $b) {
+            $tambah(Wilayah::kabupaten($b->lokasi) ?: 'Tidak diisi', 'penagihan', (int) $b->n);
+        }
+        ksort($rekap);
+
+        return array_values($rekap);
+    }
 }
