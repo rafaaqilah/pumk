@@ -1,12 +1,10 @@
-@php use App\Support\Fungsi; $ops = auth()->user()->punyaPeran('Staf Operasional'); @endphp
+@php use App\Support\Fungsi; $ops = auth()->user()->punyaPeran('Unit TJSL'); @endphp
 <x-layouts.app judul="Jaminan" subjudul="Jaminan per kontrak · satu kontrak bisa lebih dari satu jaminan · diambil setelah pinjaman lunas">
     @if (($halaman ?? 'daftar') === 'form')
         @php $ubah = $ubah ?? null; @endphp
-        <div class="mb-6"><x-tombol :href="route('jaminan')" varian="sekunder" ikon="kembali">Kembali ke daftar jaminan</x-tombol></div>
-        <x-wizard :action="$ubah ? route('jaminan.ubah', $ubah) : route('jaminan.simpan')" :judul="$ubah ? 'Ubah jaminan kontrak '.$ubah->no_kontrak : 'Entry jaminan'"
-                  :langkah="['Kontrak & jaminan', 'Tanggal & keterangan']" :batal="route('jaminan')" :simpan="$ubah ? 'Simpan perubahan' : 'Simpan jaminan'"
-                  :kolom="[1 => ['no_kontrak', 'jenis', 'tempat_simpan', 'alamat_jaminan'], 2 => ['tanggal_terima', 'tanggal_kembali', 'keterangan']]">
-            <div x-ref="l1" x-show="langkah === 1">
+        <x-slot:aksi><x-tombol :href="route('jaminan')" varian="sekunder" ikon="kembali">Kembali ke daftar jaminan</x-tombol></x-slot:aksi>
+        <x-form-satu :action="$ubah ? route('jaminan.ubah', $ubah) : route('jaminan.simpan')" :judul="$ubah ? 'Ubah jaminan kontrak '.$ubah->no_kontrak : 'Entry jaminan'" :batal="route('jaminan')" :simpan="$ubah ? 'Simpan perubahan' : 'Simpan jaminan'">
+            <x-form-bagian judul="Kontrak dan jaminan">
                 <div class="rp-grid">
                     @if ($ubah)
                         <div class="rp-penuh">
@@ -23,20 +21,22 @@
                     <x-field name="tempat_simpan" label="Tempat simpan" :value="$ubah?->tempat_simpan" />
                     <x-field name="alamat_jaminan" label="Alamat jaminan" :value="$ubah?->alamat_jaminan" class="rp-penuh" />
                 </div>
-            </div>
-            <div x-ref="l2" x-show="langkah === 2" x-cloak>
+            </x-form-bagian>
+            <x-form-bagian judul="Tanggal dan keterangan">
                 <div class="rp-grid">
                     <x-field name="tanggal_terima" label="Tanggal masuk" jenis="date" :wajib="! $ubah || $ubah->tanggal_terima" :value="$ubah ? $ubah->tanggal_terima?->toDateString() : now()->toDateString()" :hint="$ubah && ! $ubah->tanggal_terima ? 'Tidak tercatat di data lama. Isi hanya bila tanggalnya pasti.' : null" :max="now()->toDateString()" />
                     <x-field name="tanggal_kembali" label="Tanggal pengambilan" jenis="date" :value="$ubah?->tanggal_kembali?->toDateString()" :max="now()->toDateString()" data-min-dari="#f-tanggal_terima" />
                     <x-field name="keterangan" label="Keterangan" class="rp-penuh" :value="$ubah?->keterangan" />
                 </div>
-            </div>
-        </x-wizard>
+            </x-form-bagian>
+        </x-form-satu>
     @else
-    @if ($ops)<x-tombol :href="route('jaminan.tambah')" ikon="tambah" class="mb-6">Entry jaminan</x-tombol>@endif
+    @if ($ops)
+        <x-slot:aksi><x-tombol :href="route('jaminan.tambah')" ikon="tambah">Entry jaminan</x-tombol></x-slot:aksi>
+    @endif
 
     <x-kartu rapat>
-        <form method="GET" class="flex flex-wrap items-end gap-3 border-b border-slate-100 px-6 py-4">
+        <form method="GET" class="tj-filter">
             <x-field name="cari" label="Cari kontrak / nama" :value="$filter['cari'] ?? null" class="w-60" />
             <x-field name="status" label="Status" jenis="select" kosong="Semua" :value="$filter['status'] ?? null" :opsi="['Disimpan' => 'Disimpan', 'Dikembalikan' => 'Dikembalikan', 'Tidak tercatat' => 'Tidak tercatat']" class="w-44" />
             <x-tombol-filter />
@@ -74,7 +74,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="py-10 text-center text-slate-500">Belum ada jaminan.</td></tr>
+                        <tr><td colspan="5" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Belum ada jaminan.</x-kosong></td></tr>
                     @endforelse
                 </tbody>
             </table>

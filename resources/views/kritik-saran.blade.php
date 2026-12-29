@@ -1,7 +1,7 @@
-@php use App\Support\Fungsi; $ops = auth()->user()->punyaPeran('Staf Operasional'); @endphp
+@php use App\Support\Fungsi; $ops = auth()->user()->punyaPeran('Unit TJSL'); @endphp
 @isset($tanggapi)
 <x-layouts.app judul="Tanggapi Kritik & Saran" :subjudul="($tanggapi->pengguna?->no_kontrak ?? '').' · '.($tanggapi->pengguna?->nama ?? '')">
-    <div class="mb-6"><x-tombol :href="route('kritik-saran')" varian="sekunder" ikon="kembali">Kembali ke daftar kritik & saran</x-tombol></div>
+    <x-slot:aksi><x-tombol :href="route('kritik-saran')" varian="sekunder" ikon="kembali">Kembali ke daftar kritik & saran</x-tombol></x-slot:aksi>
     <x-kartu :judul="'Pesan dari '.($tanggapi->pengguna?->nama ?? 'Mitra')" :keterangan="Fungsi::tanggal($tanggapi->created_at, 'd M Y H:i')">
         <p class="whitespace-pre-line rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">{{ $tanggapi->isi }}</p>
         <form method="POST" action="{{ route('kritik-saran.tanggapi', $tanggapi) }}" class="mt-6 space-y-4" data-judul="Kirim tanggapan?" data-konfirmasi="Tanggapan akan langsung bisa dibaca Mitra Binaan di portal.">
@@ -36,7 +36,7 @@
                 @endif
             </x-kartu>
         @empty
-            <x-kartu><p class="py-6 text-center text-sm text-slate-500">Belum ada kritik dan saran.</p></x-kartu>
+            <x-kartu><x-kosong ikon="pesan">Belum ada kritik dan saran.</x-kosong></x-kartu>
         @endforelse
     </div>
     <div class="mt-4">{{ $daftarKritik->links() }}</div>

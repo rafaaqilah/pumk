@@ -19,24 +19,16 @@
                 <p class="rp-kr-ket">{{ $r['jumlah'] }} mitra · bobot {{ $bobot[$k] }}%</p>
             </a>
         @endforeach
-        <div class="rp-kartu-ringkas" style="background: #1B2A6B; color: #fff">
+        <div class="rp-kartu-ringkas" style="background: linear-gradient(110deg, #1B2A6B, #1F4AA0 70%, #1A8BCF); color: #fff">
             <p class="rp-kr-label" style="color: #C7D2EE">Tingkat pengembalian</p>
             <p class="rp-kr-nilai">{{ $totalSaldo > 0 ? number_format($tertimbang / $totalSaldo * 100, 2, ',', '.') : '0,00' }}%</p>
             <p class="rp-kr-ket" style="color: #C7D2EE" title="{{ Fungsi::angka($tertimbang) }} ÷ {{ Fungsi::angka($totalSaldo) }}">Tanpa Piutang Bermasalah</p>
         </div>
     </div>
 
-    <x-kartu rapat class="mb-6">
-        <form method="GET" class="flex flex-wrap items-end gap-3 border-b border-slate-100 px-6 py-4">
-            <x-field name="tanggal" label="Per tanggal" jenis="date" :value="$tanggal" />
-            <x-pilih-wilayah :provinsi="$filter['provinsi'] ?? null" :kabupaten="$filter['kabupaten'] ?? null" :wajib="false" kosong="Semua" />
-            <x-field name="sektor" label="Sektor" jenis="select" kosong="Semua" :value="$filter['sektor'] ?? null" :opsi="array_combine(config('tjsl.sektor'), config('tjsl.sektor'))" class="w-40" />
-            <x-field name="tampilan" label="Tampilkan" jenis="select" :kosong="false" :value="$filter['tampilan']" :opsi="['mitra' => 'Per Mitra', 'wilayah' => 'Rekap per Wilayah']" class="w-48" />
-                        <x-field name="kolektibilitas" label="Kategori" jenis="select" kosong="Semua" :value="$filter['kolektibilitas'] ?? null" :opsi="array_combine($kategori, $kategori)" class="w-40" />
-            <x-field name="cari" label="Cari" :value="$filter['cari'] ?? null" class="w-44" />
-            <x-tombol-filter />
+    <x-slot:aksi>
             <div class="relative" x-data="{ buka: false }" x-on:click.outside="buka = false">
-                <x-tombol type="button" varian="hantu" ikon="cetak" x-on:click="buka = ! buka">Cetak ▾</x-tombol>
+                <x-tombol type="button" varian="sekunder" ikon="cetak" x-on:click="buka = ! buka">Cetak ▾</x-tombol>
                 <div x-show="buka" x-cloak class="absolute right-0 z-30 mt-2 w-72 overflow-hidden rounded-2xl bg-white py-2" style="box-shadow: 0 0 0 1px #E2E8F0, 0 18px 40px -12px rgba(15,23,42,.3)">
                     @foreach ([
                         'pilihan' => ['Cetak sesuai pilihan', 'Daftar mitra sesuai filter yang dipilih'],
@@ -53,6 +45,16 @@
                 </div>
             </div>
             <x-tombol :href="request()->fullUrlWithQuery(['unduh' => 'excel'])" varian="sukses" ikon="unduh">Unduh Excel</x-tombol>
+    </x-slot:aksi>
+    <x-kartu rapat class="mb-6">
+        <form method="GET" class="tj-filter">
+            <x-field name="tanggal" label="Per tanggal" jenis="date" :value="$tanggal" />
+            <x-pilih-wilayah :provinsi="$filter['provinsi'] ?? null" :kabupaten="$filter['kabupaten'] ?? null" :wajib="false" kosong="Semua" />
+            <x-field name="sektor" label="Sektor" jenis="select" kosong="Semua" :value="$filter['sektor'] ?? null" :opsi="array_combine(config('tjsl.sektor'), config('tjsl.sektor'))" class="w-40" />
+            <x-field name="tampilan" label="Tampilkan" jenis="select" :kosong="false" :value="$filter['tampilan']" :opsi="['mitra' => 'Per Mitra', 'wilayah' => 'Rekap per Wilayah']" class="w-48" />
+                        <x-field name="kolektibilitas" label="Kategori" jenis="select" kosong="Semua" :value="$filter['kolektibilitas'] ?? null" :opsi="array_combine($kategori, $kategori)" class="w-40" />
+            <x-field name="cari" label="Cari" :value="$filter['cari'] ?? null" class="w-44" />
+            <x-tombol-filter />
         </form>
         @if ($filter['tampilan'] === 'mitra')
         <p class="border-b border-slate-100 px-6 py-3 text-xs text-slate-500">Klik nomor kontrak atau nama mitra untuk melihat overview pembayaran cicilannya.</p>
@@ -65,7 +67,7 @@
                         <tr>
                             <td><a class="tautan" href="{{ route('kolektibilitas.lihat', ['kontrak' => $k->no_kontrak, 'tanggal' => $tanggal]) }}">{{ $k->no_kontrak }}</a></td>
                             <td style="min-width: 150px"><a href="{{ route('kolektibilitas.lihat', ['kontrak' => $k->no_kontrak, 'tanggal' => $tanggal]) }}" class="rp-utama hover:underline">{{ $k->nama_peminjam }}</a></td>
-                            <td>{{ $k->kabupaten }}<p class="text-xs text-slate-500">{{ $k->provinsi }}</p></td>
+                            <td class="whitespace-nowrap">{{ $k->kabupaten }}<p class="text-xs text-slate-500">{{ $k->provinsi }}</p></td>
                             <td>{{ $k->sektor }}</td>
                             <td class="angka">{{ Fungsi::angka($k->cicilanperbln) }}</td>
                             <td class="angka">{{ Fungsi::angka($p['saldo_pokok']) }}</td>
@@ -73,10 +75,10 @@
                             <td class="angka">{{ $p['bulan_tunggak'] ?: '–' }}</td>
                             <td class="angka font-semibold">{{ $p['telat'] }}</td>
                             <td><x-status :nilai="$p['kolektibilitas']" /></td>
-                            <td class="whitespace-nowrap text-xs">{{ $k->hp ?: '–' }}</td>
+                            <td class="whitespace-nowrap text-xs">{{ Fungsi::telepon($k->hp) ?? '–' }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="11" class="py-10 text-center text-slate-500">Tidak ada piutang berjalan pada filter ini.</td></tr>
+                        <tr><td colspan="11" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Tidak ada piutang berjalan pada filter ini.</x-kosong></td></tr>
                     @endforelse
                 </tbody>
             </table>

@@ -1,10 +1,10 @@
 @php use App\Support\Fungsi; @endphp
 <x-layouts.app :judul="'Penyaluran '.$k->no_kontrak" :subjudul="$k->nama_peminjam.($d->tanggal ? ' · '.Fungsi::tanggal($d->tanggal, 'd F Y') : '')">
-    <div class="mb-6 flex flex-wrap items-center gap-3">
-        <x-tombol :href="route('penyaluran', ['tahun' => $d->tahun])" varian="sekunder" ikon="kembali">Kembali ke daftar penyaluran</x-tombol>
+    <x-slot:aksi>
+        <x-tombol :href="route('penyaluran', ['tahun' => $d->tahun])" varian="sekunder" ikon="kembali">Kembali</x-tombol>
         <x-tombol :href="route('kontrak.lihat', $k)" varian="sekunder">Lihat kontrak</x-tombol>
         <x-tombol :href="route('kartu-piutang', ['kontrak' => $k->no_kontrak])" varian="sekunder">Kartu piutang</x-tombol>
-    </div>
+    </x-slot:aksi>
 
     <div class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <div class="rp-kartu-ringkas" style="background:#FFFFFF; box-shadow: inset 0 0 0 1px #E2E8F0">

@@ -1,7 +1,13 @@
-@props(['judul', 'subjudul' => null])
+@props(['judul', 'subjudul' => null, 'tanpaKepala' => false])
+{{--
+    Tata letak halaman Unit TJSL, Manager, VP, dan Admin. Kerangka dan sidebar sama dengan Portal Mitra
+    (kelas pm- di public/css/tampilan-tjsl.css); penyesuaiannya memakai awalan tj-.
+    Tombol utama halaman ditaruh di <x-slot:aksi>. Dashboard memakai tanpa-kepala karena punya banner sendiri.
+--}}
 @php
     $pengguna = auth()->user();
     $menu = \App\Support\Fungsi::menu($pengguna);
+    $inisial = collect(preg_split('/\s+/', trim((string) ($pengguna->nama ?: $pengguna->username))))->filter()->take(2)->map(fn ($k) => mb_strtoupper(mb_substr($k, 0, 1)))->join('');
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -12,124 +18,125 @@
     <title>{{ $judul }} · SI TJSL PT INTI</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/rapi.css') }}?v={{ @filemtime(public_path('css/rapi.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/tampilan-tjsl.css') }}?v={{ @filemtime(public_path('css/tampilan-tjsl.css')) }}">
     <script src="{{ asset('js/isian.js') }}?v={{ @filemtime(public_path('js/isian.js')) }}" defer></script>
 </head>
-<body class="min-h-screen font-sans print:bg-kertas"
+<body class="pm-body tj min-h-screen font-sans print:bg-kertas"
       x-data="badgeTjsl('{{ route('badge') }}', {{ (int) config('tjsl.polling_detik') }})" x-init="mulai()">
+    <div class="pm-shell">
+        <div class="pm-latar-menu" x-show="menuTerbuka" x-cloak x-on:click="menuTerbuka = false"></div>
 
-    <div x-show="menuTerbuka" x-cloak x-on:click="menuTerbuka = false" class="fixed inset-0 z-30 bg-navy-950/50 lg:hidden"></div>
-
-    <aside class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-navy-800 text-navy-100 transition-transform lg:translate-x-0 print:hidden"
-           :class="menuTerbuka ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'">
-        <div class="flex h-20 items-center gap-3 border-b border-white/10 px-5">
-            <x-logo />
-            <div class="min-w-0">
-                <p class="text-base font-bold leading-tight text-white">SI TJSL</p>
-                <p class="truncate text-xs text-navy-200">PT INTI (Persero) · Program PUMK</p>
-            </div>
-            <button type="button" class="ml-auto inline-flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10 lg:hidden" x-on:click="menuTerbuka = false" aria-label="Tutup menu">
-                <x-ikon nama="tutup" />
-            </button>
-        </div>
-
-        <nav class="flex-1 space-y-1 overflow-y-auto px-4 py-5" aria-label="Menu utama">
-            @php
-                $ikonKelompok = ['Master Data' => 'daftar', 'Transaksi' => 'uang', 'Laporan' => 'rekap', 'Akun Mitra Binaan' => 'kunci', 'Kritik & Saran' => 'pesan', 'Utama' => 'beranda'];
-                $tautan = fn (bool $aktif) => 'group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition '
-                    .($aktif ? 'bg-kertas text-navy-800 shadow-sm' : 'text-navy-100 hover:bg-white/10 hover:text-white');
-            @endphp
-            @foreach ($menu as $judulKelompok => $daftarItem)
-                @php
-                    $ruteKelompok = array_column($daftarItem, 1);
-                    $adaAktif = collect($ruteKelompok)->contains(fn ($r) => request()->routeIs($r, $r.'.*'));
-                    $kunciBadge = \Illuminate\Support\Js::from($ruteKelompok);
-                @endphp
-                @if (count($daftarItem) === 1)
-                    {{-- Kelompok berisi satu menu langsung tampil sebagai tautan --}}
-                    @php [$label, $rute, $ikon] = $daftarItem[0]; @endphp
-                    <a href="{{ route($rute) }}" class="{{ $tautan($adaAktif) }}" @if ($adaAktif) aria-current="page" @endif>
-                        <x-ikon :nama="$ikon" @class(['h-5 w-5 shrink-0', 'text-inti-600' => $adaAktif, 'text-navy-300 group-hover:text-white' => ! $adaAktif]) />
-                        <span class="flex-1">{{ $label }}</span>
-                        <span x-cloak x-show="(angka['{{ $rute }}'] ?? 0) > 0" x-text="angka['{{ $rute }}']" class="inline-flex min-w-6 items-center justify-center rounded-full bg-inti-600 px-2 text-xs font-semibold leading-6 text-white"></span>
-                    </a>
-                @else
-                    <div x-data="{ buka: {{ $adaAktif ? 'true' : 'false' }} }">
-                        <button type="button" x-on:click="buka = !buka" :aria-expanded="buka"
-                                @class(['group flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold transition hover:bg-white/10',
-                                        'text-white' => $adaAktif, 'text-navy-100' => ! $adaAktif])>
-                            <x-ikon :nama="$ikonKelompok[$judulKelompok] ?? 'daftar'" @class(['h-5 w-5 shrink-0', 'text-inti-200' => $adaAktif, 'text-navy-300 group-hover:text-white' => ! $adaAktif]) />
-                            <span class="flex-1 text-left">{{ $judulKelompok }}</span>
-                            <span x-cloak x-show="!buka && {{ $kunciBadge }}.reduce((t, r) => t + (angka[r] ?? 0), 0) > 0"
-                                  x-text="{{ $kunciBadge }}.reduce((t, r) => t + (angka[r] ?? 0), 0)"
-                                  class="inline-flex min-w-6 items-center justify-center rounded-full bg-inti-600 px-2 text-xs font-semibold leading-6 text-white"></span>
-                            <svg class="h-4 w-4 shrink-0 text-navy-300 transition-transform" :class="buka && 'rotate-180'" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
-                        </button>
-                        <ul x-show="buka" x-collapse @if (! $adaAktif) x-cloak @endif class="ml-5 mt-1 space-y-0.5 border-l border-white/10 pl-3">
-                            @foreach ($daftarItem as [$label, $rute, $ikon])
-                                @php $aktif = request()->routeIs($rute, $rute.'.*') && ! ($rute === 'laporan' && ! request()->routeIs('laporan')); @endphp
-                                <li>
-                                    <a href="{{ route($rute) }}" @if ($aktif) aria-current="page" @endif
-                                       @class(['flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm transition',
-                                               'bg-kertas font-semibold text-navy-800 shadow-sm' => $aktif,
-                                               'text-navy-200 hover:bg-white/10 hover:text-white' => ! $aktif])>
-                                        <span class="flex-1">{{ $label }}</span>
-                                        <span x-cloak x-show="(angka['{{ $rute }}'] ?? 0) > 0" x-text="angka['{{ $rute }}']" class="inline-flex min-w-6 items-center justify-center rounded-full bg-inti-600 px-2 text-xs font-semibold leading-6 text-white"></span>
-                                    </a>
-                                </li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-            @endforeach
-        </nav>
-
-        <div class="border-t border-white/10 p-4">
-            <p class="truncate text-sm font-semibold text-white">{{ $pengguna->nama }}</p>
-            <p class="truncate text-xs text-navy-200">{{ $pengguna->peran }} · {{ $pengguna->username }}</p>
-        </div>
-    </aside>
-
-    <div class="lg:pl-72 print:pl-0">
-        <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-latar/90 backdrop-blur print:hidden">
-            <div class="flex h-20 items-center gap-3 px-4 sm:px-8">
-                <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-kertas lg:hidden" x-on:click="menuTerbuka = true" aria-label="Buka menu">
-                    <x-ikon nama="menu" kelas="h-6 w-6" />
-                </button>
-                <div class="min-w-0 flex-1">
-                    <h1 class="truncate text-xl font-bold text-navy-800 sm:text-2xl">{{ $judul }}</h1>
-                    @if ($subjudul)<p class="truncate text-sm text-slate-500">{{ $subjudul }}</p>@endif
+        {{-- ================= SIDEBAR ================= --}}
+        <aside class="pm-sidebar print:hidden" :class="menuTerbuka && 'pm-buka'">
+            <div class="pm-merek">
+                <span class="pm-merek-logo"><img src="{{ asset('img/logo-inti.png') }}" alt="PT INTI (Persero)"></span>
+                <div class="min-w-0">
+                    <p class="pm-merek-judul">SI TJSL</p>
+                    <p class="pm-merek-sub">Unit TJSL PT INTI</p>
                 </div>
-                @unless ($pengguna->punyaPeran(\App\Models\User::MANAGER))
-                <a href="{{ route('dashboard') }}" class="relative inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-kertas" aria-label="Pekerjaan menunggu">
-                    <x-ikon nama="lonceng" kelas="h-6 w-6" />
-                    <span x-cloak x-show="(angka.total ?? 0) > 0" x-text="angka.total"
-                          class="absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-inti-600 px-1.5 text-[11px] font-bold leading-5 text-white"></span>
-                </a>
-                @endunless
-                <div class="relative" x-data="{ buka: false }">
-                    <button type="button" x-on:click="buka = !buka" class="flex min-h-11 items-center gap-3 rounded-xl px-2 hover:bg-kertas" aria-label="Menu akun">
-                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-navy-800 text-sm font-semibold text-white">{{ mb_strtoupper(mb_substr($pengguna->nama, 0, 1)) }}</span>
-                        <span class="hidden text-left sm:block">
-                            <span class="block text-sm font-semibold leading-tight text-slate-800">{{ $pengguna->nama }}</span>
-                            <span class="block text-xs text-slate-500">{{ $pengguna->peran }}</span>
-                        </span>
-                    </button>
-                    <div x-show="buka" x-cloak x-on:click.outside="buka = false" class="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-2xl bg-kertas shadow-lg ring-1 ring-slate-200">
-                        <a href="{{ route('ganti-sandi') }}" class="flex min-h-11 items-center gap-3 px-4 text-sm text-slate-700 hover:bg-slate-50"><x-ikon nama="kunci" class="text-slate-400" /> Ganti kata sandi</a>
+                <button type="button" class="pm-tutup-menu" x-on:click="menuTerbuka = false" aria-label="Tutup menu"><x-ikon nama="tutup" /></button>
+            </div>
+
+            {{-- Hanya bagian ini yang bisa digulir; menu yang sedang dibuka langsung terlihat --}}
+            <nav class="pm-menu tj-nav" aria-label="Menu utama"
+                 x-data="{ terbuka: null, atas: false, bawah: false, cek() { const n = this.$root; this.atas = n.scrollTop > 4; this.bawah = n.scrollHeight - n.clientHeight - n.scrollTop > 4; } }"
+                 x-init="$nextTick(() => {
+                     const m = $el.querySelector('[aria-current]');
+                     if (m) {
+                         const k = $el.getBoundingClientRect(), b = m.getBoundingClientRect();
+                         if (b.bottom > k.bottom - 44) $el.scrollTop += b.bottom - k.bottom + 44;
+                     }
+                     cek();
+                     const o = new ResizeObserver(() => cek());
+                     o.observe($el); [...$el.children].forEach(c => o.observe(c));
+                 })"
+                 x-on:scroll.passive="cek()" :class="{ 'tj-ada-atas': atas, 'tj-ada-bawah': bawah }">
+                @php $ikonKelompok = ['Master Data' => 'daftar', 'Transaksi' => 'uang', 'Laporan' => 'rekap', 'Akun Mitra Binaan' => 'kunci', 'Kritik & Saran' => 'pesan', 'Utama' => 'beranda']; @endphp
+                @foreach ($menu as $judulKelompok => $daftarItem)
+                    @php
+                        $ruteKelompok = array_column($daftarItem, 1);
+                        $adaAktif = collect($ruteKelompok)->contains(fn ($r) => request()->routeIs($r, $r.'.*'));
+                        $kunciBadge = \Illuminate\Support\Js::from($ruteKelompok);
+                    @endphp
+                    @if (count($daftarItem) === 1)
+                        {{-- Kelompok berisi satu menu langsung tampil sebagai tautan --}}
+                        @php [$label, $rute, $ikon] = $daftarItem[0]; @endphp
+                        <a href="{{ route($rute) }}" @class(['pm-aktif' => $adaAktif]) @if ($adaAktif) aria-current="page" @endif>
+                            <span class="tj-ikon"><x-ikon :nama="$ikon" /></span>
+                            <span class="tj-teks">{{ $label }}</span>
+                            <span x-cloak x-show="(angka['{{ $rute }}'] ?? 0) > 0" x-text="angka['{{ $rute }}']" class="tj-badge"></span>
+                        </a>
+                    @else
+                        {{-- Hanya satu kelompok terbuka dalam satu waktu, supaya daftar menu tetap pendek --}}
+                        <div class="tj-grup" :class="buka && 'tj-grup-buka'" @if ($adaAktif) x-init="terbuka = {{ $loop->index }}" @endif
+                             x-data="{ get buka() { return this.terbuka === {{ $loop->index }}; } }">
+                            <button type="button" x-on:click="terbuka = buka ? null : {{ $loop->index }}" :aria-expanded="buka" @class(['tj-induk-aktif' => $adaAktif])>
+                                <span class="tj-ikon"><x-ikon :nama="$ikonKelompok[$judulKelompok] ?? 'daftar'" /></span>
+                                <span class="tj-teks">{{ $judulKelompok }}</span>
+                                <span x-cloak x-show="!buka && {{ $kunciBadge }}.reduce((t, r) => t + (angka[r] ?? 0), 0) > 0"
+                                      x-text="{{ $kunciBadge }}.reduce((t, r) => t + (angka[r] ?? 0), 0)" class="tj-badge"></span>
+                                <svg class="tj-panah" :class="buka && 'tj-buka'" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+                            </button>
+                            <ul x-show="buka" x-collapse @if (! $adaAktif) x-cloak @endif class="tj-sub">
+                                @foreach ($daftarItem as [$label, $rute, $ikon])
+                                    @php $aktif = request()->routeIs($rute, $rute.'.*') && ! ($rute === 'laporan' && ! request()->routeIs('laporan')); @endphp
+                                    <li>
+                                        <a href="{{ route($rute) }}" @if ($aktif) aria-current="page" @endif @class(['pm-aktif' => $aktif])>
+                                            <span class="tj-teks">{{ $label }}</span>
+                                            <span x-cloak x-show="(angka['{{ $rute }}'] ?? 0) > 0" x-text="angka['{{ $rute }}']" class="tj-badge"></span>
+                                        </a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+                @endforeach
+            </nav>
+
+            <div class="tj-bawah">
+                <div class="tj-akun">
+                    <div class="tj-akun-atas" title="{{ $pengguna->nama }} · {{ $pengguna->username }}">
+                        <span class="pm-avatar" aria-hidden="true">{{ $inisial ?: 'U' }}</span>
+                        <div class="min-w-0">
+                            <p class="pm-profil-nama">{{ $pengguna->nama }}</p>
+                            <p class="pm-profil-sub">{{ $pengguna->peran }} · {{ $pengguna->username }}</p>
+                        </div>
+                    </div>
+                    <nav class="tj-akun-aksi" aria-label="Akun">
+                        <a href="{{ route('ganti-sandi') }}"><x-ikon nama="kunci" /> Ganti Password</a>
                         <form method="POST" action="{{ route('keluar') }}" data-tanpa-konfirmasi>@csrf
-                            <button type="submit" class="flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm text-inti-700 hover:bg-inti-50"><x-ikon nama="keluar" /> Keluar</button>
+                            <button type="submit"><x-ikon nama="keluar" /> Keluar</button>
                         </form>
-                    </div>
+                    </nav>
                 </div>
             </div>
-        </header>
+        </aside>
 
-        <main class="px-4 py-6 sm:px-8 sm:py-8 print:p-0">
+        {{-- ================= KONTEN ================= --}}
+        <main class="pm-konten">
+            @if ($tanpaKepala)
+                <button type="button" class="pm-hamburger print:hidden" style="margin-bottom: 14px" x-on:click="menuTerbuka = true" aria-label="Buka menu"><x-ikon nama="menu" kelas="h-6 w-6" /></button>
+            @else
+                <header class="pm-kepala print:hidden">
+                    <button type="button" class="pm-hamburger" x-on:click="menuTerbuka = true" aria-label="Buka menu"><x-ikon nama="menu" kelas="h-6 w-6" /></button>
+                    <div class="pm-kepala-teks">
+                        <h1 class="pm-kepala-judul">{{ $judul }}</h1>
+                        @if ($subjudul)<p class="pm-kepala-sub">{{ $subjudul }}</p>@endif
+                    </div>
+                    @unless ($pengguna->punyaPeran(...\App\Models\User::PIMPINAN))
+                        <a href="{{ route('dashboard') }}" class="tj-lonceng" aria-label="Pekerjaan menunggu" title="Pekerjaan menunggu">
+                            <x-ikon nama="lonceng" kelas="h-6 w-6" />
+                            <span x-cloak x-show="(angka.total ?? 0) > 0" x-text="angka.total" class="tj-badge"></span>
+                        </a>
+                    @endunless
+                    @isset($aksi)<div class="pm-kepala-aksi">{{ $aksi }}</div>@endisset
+                </header>
+            @endif
+
             <x-pesan />
             {{ $slot }}
+            <footer class="tj-kaki print:hidden">SI TJSL · Unit TJSL PT INTI (Persero) · Program PUMK</footer>
         </main>
-
-        <footer class="px-4 pb-8 text-xs text-slate-400 sm:px-8 print:hidden">SI TJSL · Unit TJSL PT INTI (Persero) · Program PUMK</footer>
     </div>
     <x-konfirmasi />
 </body>

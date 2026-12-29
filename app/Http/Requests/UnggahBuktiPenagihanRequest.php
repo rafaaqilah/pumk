@@ -12,7 +12,7 @@ class UnggahBuktiPenagihanRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // dibatasi middleware route (Staf Operasional)
+        return true; // dibatasi middleware route (Unit TJSL)
     }
 
     /** @return array<string, mixed> */

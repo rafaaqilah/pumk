@@ -54,7 +54,7 @@ class DataContohSeeder extends Seeder
         }
 
         $this->hariIni = now()->startOfDay();
-        $this->ops = User::query()->where('peran', User::OPERASIONAL)->orderBy('id')->first();
+        $this->ops = User::query()->where('peran', User::UNIT)->orderBy('id')->first();
         $rekening = config('tjsl.bank_utama');
         $sandi = Hash::make((string) env('SEED_PASSWORD', 'Ilustrasi#2026'));
 
@@ -234,7 +234,7 @@ class DataContohSeeder extends Seeder
     private function survei(Proposal $p, int $hariLalu, string $rekomendasi, ?int $nilai, string $catatan): void
     {
         $tanggal = $this->hariIni->copy()->subDays($hariLalu)->max($p->tanggal);
-        Survei::create(['id_proposal' => $p->id, 'tanggal' => $tanggal->toDateString(), 'petugas' => $this->ops?->nama ?? 'Staf Operasional',
+        Survei::create(['id_proposal' => $p->id, 'tanggal' => $tanggal->toDateString(), 'petugas' => $this->ops?->nama ?? 'Unit TJSL',
             'omzet_bulanan' => Fungsi::desimal(Fungsi::sen(random_int(5, 20) * 1_000_000)), 'rekomendasi' => $rekomendasi,
             'nilai_rekomendasi' => $nilai ? Fungsi::desimal(Fungsi::sen($nilai)) : null, 'catatan' => $catatan]);
         $p->update(['status' => 'Disurvei']); // rekomendasi petugas hanya bahan pertimbangan

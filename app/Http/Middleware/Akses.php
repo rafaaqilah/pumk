@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Pemeriksaan akses dalam satu file: sudah login, akun aktif, sudah ganti kata sandi sementara,
- * dan peran sesuai. Contoh di route: ->middleware('akses:Staf Operasional,Manager').
+ * dan peran sesuai. Contoh di route: ->middleware('akses:Unit TJSL,Manager,VP').
  */
 class Akses
 {

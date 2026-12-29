@@ -72,7 +72,7 @@ class PortalMitraController extends Controller
             'sisa_hari' => $berikut ? (int) now()->startOfDay()->diffInDays($berikut['jatuh_tempo']->copy()->startOfDay(), false) : null,
             // persen lunas = angsuran lunas / tenor x 100
             'persen_angsuran' => $tenor > 0 ? (int) floor($kartu['lunas_ke'] / $tenor * 100) : 0,
-            // angsuran yang konfirmasinya masih menunggu verifikasi Staf Operasional
+            // angsuran yang konfirmasinya masih menunggu verifikasi Unit TJSL
             'menunggu_ke' => Konfirmasi::query()->where('id_user', $idPengguna)->where('status', 'Menunggu')
                 ->whereNotNull('angsuran_ke')->pluck('angsuran_ke')->map(fn ($k) => (int) $k)->unique()->values()->all(),
         ];
@@ -80,9 +80,8 @@ class PortalMitraController extends Controller
 
     public function kirimKonfirmasi(Request $request): RedirectResponse
     {
-        $lama = $request->user()->kontrak?->lama_pinjam ?? 120;
         $data = $request->validate([
-            'angsuran_ke' => ['required', 'integer', 'min:1', 'max:'.$lama],
+            'cicilan_bulan' => ['nullable', 'date_format:Y-m'], // kosong = "Tidak tahu"
             'tanggal_bayar' => ['required', 'date', 'before_or_equal:today', \App\Models\Mitra::setelahPkbl()],
             'jumlah' => ['required', 'string', 'max:30'],
             'nama_pengirim' => ['nullable', 'string', 'max:100'],
@@ -95,6 +94,16 @@ class PortalMitraController extends Controller
             'bukti.required' => 'Bukti transfer wajib diunggah.',
         ]);
 
+        // Kolom angsuran_ke diisi otomatis dari bulan yang dipilih, menurut jadwal cicilan kontrak
+        $angsuranKe = null;
+        if ($bulan = $data['cicilan_bulan'] ?? null) {
+            $kontrak = $request->user()->kontrak;
+            $angsuranKe = $kontrak ? (collect(Fungsi::jadwal($kontrak))->first(fn ($a) => $a['jatuh_tempo']->format('Y-m') === $bulan)['ke'] ?? null) : null;
+            if ($angsuranKe === null) {
+                return back()->withInput()->withErrors(['cicilan_bulan' => 'Bulan ini tidak ada di jadwal cicilan Anda.']);
+            }
+        }
+
         $jumlah = Fungsi::sen($data['jumlah']);
         if ($jumlah <= 0) {
             return back()->withInput()->withErrors(['jumlah' => 'Jumlah pembayaran harus lebih dari nol.']);
@@ -104,7 +113,7 @@ class PortalMitraController extends Controller
             $path = $request->file('bukti')->store('', config('tjsl.bukti.disk'));
             DB::transaction(fn () => Konfirmasi::firstOrCreate(['token' => $data['token']], [
                 'id_user' => $request->user()->id,
-                'angsuran_ke' => $data['angsuran_ke'],
+                'angsuran_ke' => $angsuranKe,
                 'tanggal_bayar' => $data['tanggal_bayar'],
                 'jumlah' => Fungsi::desimal($jumlah),
                 'nama_pengirim' => $data['nama_pengirim'] ?? null,

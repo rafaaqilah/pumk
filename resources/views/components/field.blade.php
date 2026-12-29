@@ -11,7 +11,7 @@
         .($galat ? 'ring-inti-500' : 'ring-slate-300');
 @endphp
 <div {{ $attributes->only('class') }}>
-    <label for="{{ $id }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ $label }} @if ($wajib)<span class="text-inti-600">*</span>@endif</label>
+    <label for="{{ $id }}" class="tj-label mb-1.5 block text-sm font-medium text-slate-700">{{ $label }} @if ($wajib)<span class="text-inti-600">*</span>@endif</label>
     @if ($jenis === 'select')
         <select id="{{ $id }}" name="{{ $name }}" @required($wajib) {{ $attributes->except(['class', 'id']) }} @if ($galat) aria-invalid="true" @endif class="{{ $kelas }} min-h-11">
             @if ($kosong !== false)<option value="">{{ $kosong }}</option>@endif

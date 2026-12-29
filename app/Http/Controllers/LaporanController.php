@@ -138,12 +138,17 @@ class LaporanController extends Controller
         return view('laporan', $isi);
     }
 
+    /** Tiga baris judul laporan, urutan seperti contoh perusahaan. @return array<int, string> */
+    public static function kepala(string $judul, string $sampai): array
+    {
+        return ['TANGGUNG JAWAB SOSIAL LINGKUNGAN (TJSL)', mb_strtoupper($judul), 'PER '.mb_strtoupper(Fungsi::tanggal($sampai, 'd F Y'))];
+    }
+
     /** Ekspor laporan ke Excel: satu lembar per laporan, susunan sama dengan tampilan. */
     private function excel(array $isi): \Symfony\Component\HttpFoundation\StreamedResponse
     {
         $rp = fn (int $sen) => Fungsi::rp($sen);
-        $per = 'Per '.Fungsi::tanggal($isi['sampai'], 'd F Y');
-        $kepala = fn (string $judul) => ['TANGGUNG JAWAB SOSIAL LINGKUNGAN (TJSL)', strtoupper($per), strtoupper($judul)];
+        $kepala = fn (string $judul) => self::kepala($judul, $isi['sampai']);
         $lembar = [];
 
         if (isset($isi['tabel'])) {
@@ -196,7 +201,7 @@ class LaporanController extends Controller
                 $baris[] = ['sel' => array_merge([$sub->count(), 'JUMLAH '.$kategori, '', '', '', ''], array_map(fn ($kol) => $rp($sub->sum("posisi.{$kol}")), $kolom), ['']), 'gaya' => 'jumlah'];
             }
             $baris[] = ['sel' => array_merge([$isi['kolektibilitas']['jumlah'], 'TOTAL', '', '', '', ''], array_map(fn ($kol) => $rp($isi['kolektibilitas']['total'][$kol]), $kolom), ['']), 'gaya' => 'total'];
-            $lembar[] = ['nama' => 'Kolektibilitas', 'judul' => ['Tingkat Pengembalian Pinjaman Mitra Binaan', 'Per '.Fungsi::tanggal($isi['sampai'], 'd/m/Y')],
+            $lembar[] = ['nama' => 'Kolektibilitas', 'judul' => $kepala('Tingkat Pengembalian Pinjaman Mitra Binaan'),
                 'kolom' => ['No', 'NK', 'Nama', 'Lokasi', 'Thn', 'M_Cicil', 'Pinjaman Pokok', 'Pinjaman Jasa', 'Pinjaman Jumlah', 'Angsuran Pokok', 'Angsuran Jasa', 'Angsuran Jumlah', 'Saldo Pokok', 'Saldo Jasa', 'Saldo Jumlah', 'Telat'],
                 'baris' => $baris];
         }

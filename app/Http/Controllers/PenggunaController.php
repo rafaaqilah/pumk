@@ -43,7 +43,7 @@ class PenggunaController extends Controller
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
             'username' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9._\-]+$/', 'unique:users,username'],
-            'peran' => ['required', Rule::in([User::OPERASIONAL, User::AKUNTANSI, User::MANAGER, User::ADMIN])],
+            'peran' => ['required', Rule::in([User::UNIT, User::MANAGER, User::VP, User::ADMIN])],
         ]);
 
         $sandiSementara = Str::password(10, symbols: false);

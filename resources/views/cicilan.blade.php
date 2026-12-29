@@ -1,19 +1,28 @@
-@php use App\Support\Fungsi; @endphp
+@php
+    use App\Support\Fungsi;
+    $form = ($halaman ?? 'daftar') === 'form';
+    $bolehUbah = auth()->user()->punyaPeran('Unit TJSL');
+@endphp
 <x-layouts.app judul="Entry Cicilan" subjudul="Uang masuk dari Mitra Binaan langsung menjadi jurnal angsuran dan masuk kartu piutang">
-    @if (($halaman ?? 'daftar') === 'form')
+    <x-slot:aksi>
+        @if ($form)<x-tombol :href="route('cicilan')" varian="sekunder" ikon="kembali">Kembali ke daftar cicilan</x-tombol>
+        @else
+            <x-tombol :href="request()->fullUrlWithQuery(['unduh' => 'excel'])" varian="sukses" ikon="unduh">Unduh Excel</x-tombol>
+            @if ($bolehUbah)<x-tombol :href="route('cicilan.tambah')" ikon="tambah">Entry cicilan</x-tombol>@endif
+        @endif
+    </x-slot:aksi>
+    @if ($form)
     @php
         $ubah = $ubah ?? null;
-        $refLama = $ubah && str_starts_with((string) $ubah->referensi, 'mutasi:') ? substr($ubah->referensi, 7) : null;
+        $rekLama = $ubah ? Fungsi::rekeningJurnal($ubah) : null;
+        $rekLama = isset($pilihanRekening[$rekLama]) ? $rekLama : config('tjsl.bank_utama');
         $awal = [
             'no_kontrak' => old('no_kontrak', $ubah?->no_kontrak ?? $pilihKontrak),
             'jumlah' => old('jumlah', $ubah ? Fungsi::angka($bagianLama['jumlah']) : null),
             'tanggal' => old('tanggal', $ubah?->tanggal?->toDateString() ?? now()->toDateString()),
         ];
     @endphp
-    <div class="mb-6 flex flex-wrap items-center gap-3">
-        <x-tombol :href="route('cicilan')" varian="sekunder" ikon="kembali">Kembali ke daftar cicilan</x-tombol>
-        @if ($ubah)<x-status nilai="Menunggu">Mengubah cicilan {{ $ubah->nobukti }}</x-status>@endif
-    </div>
+    @if ($ubah)<div class="mb-6"><x-status nilai="Menunggu">Mengubah cicilan {{ $ubah->nobukti }}</x-status></div>@endif
 
     {{-- Dua kolom: form di kiri (2/3), ringkasan kontrak di kanan (1/3). Di layar kecil bertumpuk. --}}
     <div class="grid items-start gap-6 xl:grid-cols-3"
@@ -26,8 +35,8 @@
                   x-on:submit="kirim = true" class="space-y-5">
                 @csrf
                 @if ($ubah) @method('PUT') @else <input type="hidden" name="token" value="{{ (string) \Illuminate\Support\Str::uuid() }}"> @endif
-                <div class="grid gap-x-5 gap-y-4 md:grid-cols-2 2xl:grid-cols-3">
-                    <div class="md:col-span-2 2xl:col-span-1">
+                <x-form-bagian judul="Data pembayaran"><div class="grid gap-x-5 gap-y-4 md:grid-cols-2">
+                    <div class="md:col-span-2">
                         <label for="f-kontrak" class="mb-1.5 block text-sm font-medium text-slate-700">Nomor kontrak <span class="text-inti-600">*</span></label>
                         <input id="f-kontrak" name="no_kontrak" list="daftar-kontrak" x-model="kontrak" x-on:change="periksa()" required autocomplete="off" placeholder="Ketik nomor kontrak atau nama"
                                @if ($errors->has('no_kontrak')) aria-invalid="true" @endif
@@ -45,9 +54,16 @@
                                class="block min-h-11 w-full rounded-xl border-0 px-3.5 text-right text-lg font-semibold tabular-nums shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-navy-600">
                         @error('jumlah')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
                     </div>
-                    <x-field name="referensi" label="No. referensi / mutasi bank" :value="$refLama" hint="Mencegah transaksi bank yang sama tercatat dua kali" class="md:col-span-2 2xl:col-span-1" />
-                    <x-field name="keterangan" label="Keterangan" :value="$ubah?->keterangan" class="md:col-span-2" placeholder="Opsional" />
-                </div>
+                </div></x-form-bagian>
+                <x-form-bagian judul="Pencatatan"><div class="grid gap-x-5 gap-y-4 md:grid-cols-2">
+                    <x-field name="kode_rekening" label="Kode Rekening" jenis="select" wajib :kosong="false" :value="$rekLama" :opsi="$pilihanRekening" />
+                    <div>
+                        <span class="mb-1.5 block text-sm font-medium text-slate-700">No Bukti</span>
+                        <p class="rp-tetap font-mono" @unless ($ubah) x-text="info?.no_bukti ?? 'Otomatis'" @endunless>{{ $ubah?->nobukti ?? 'Otomatis' }}</p>
+                        @unless ($ubah)<p class="hint-isian mt-1.5 text-xs text-slate-500">Dibuat otomatis. Nomor final ditetapkan saat disimpan.</p>@endunless
+                    </div>
+                    <x-field name="keterangan" label="Keterangan" :value="$ubah?->keterangan" placeholder="Opsional" class="md:col-span-2" />
+                </div></x-form-bagian>
 
                 <div class="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
                     <label class="flex min-h-9 items-center gap-2 text-sm font-medium text-slate-700">
@@ -67,7 +83,7 @@
         </x-kartu>
 
         {{-- Ringkasan kontrak dan pratinjau pembagian, mengikuti isian di kiri --}}
-        <div class="space-y-6 xl:sticky xl:top-28">
+        <div class="space-y-6">
             <x-kartu judul="Ringkasan kontrak" keterangan="Posisi pada tanggal bayar">
                 <div x-show="!info" class="flex flex-col items-center py-6 text-center text-sm text-slate-500">
                     <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-50 text-navy-700"><x-ikon nama="kontrak" class="h-6 w-6" /></span>
@@ -84,17 +100,15 @@
                         <div class="flex justify-between px-3 py-2"><dt class="text-slate-500">Angsuran/bln</dt><dd class="font-semibold tabular-nums" x-text="info?.angsuran_bulanan"></dd></div>
                         <div class="flex justify-between px-3 py-2"><dt class="text-slate-500">Saldo pokok</dt><dd class="font-semibold tabular-nums" x-text="info?.saldo_pokok"></dd></div>
                         <div class="flex justify-between px-3 py-2"><dt class="text-slate-500">Saldo jasa</dt><dd class="font-semibold tabular-nums" x-text="info?.saldo_jasa"></dd></div>
-                        <div class="flex justify-between px-3 py-2"><dt class="text-slate-500">Tunggakan</dt><dd class="font-semibold tabular-nums text-inti-700" x-text="info?.tunggakan"></dd></div>
+                        <div class="flex justify-between px-3 py-2"><dt class="text-slate-500">Tunggakan</dt><dd class="font-semibold tabular-nums" :class="info?.tunggakan !== 'Rp0' && 'text-inti-700'" x-text="info?.tunggakan"></dd></div>
                     </dl>
                 </div>
             </x-kartu>
 
             <x-kartu judul="Pembagian cicilan" keterangan="Dihitung otomatis dari jumlah dibayar" x-show="info?.bagian && !manual" x-cloak>
-                <div class="grid grid-cols-3 gap-3">
-                    <div class="rounded-xl bg-navy-50 p-3"><p class="text-xs text-slate-500">Jasa</p><p class="mt-1 font-bold tabular-nums text-navy-800" x-text="info?.bagian?.jasa"></p></div>
-                    <div class="rounded-xl bg-navy-50 p-3"><p class="text-xs text-slate-500">Pokok</p><p class="mt-1 font-bold tabular-nums text-navy-800" x-text="info?.bagian?.pokok"></p></div>
-                    <div class="rounded-xl bg-navy-50 p-3"><p class="text-xs text-slate-500">Lebih bayar</p><p class="mt-1 font-bold tabular-nums text-navy-800" x-text="info?.bagian?.lebih"></p></div>
-                </div>
+                <p class="tj-bagi">Jasa <b x-text="info?.bagian?.jasa"></b></p>
+                <p class="tj-bagi">Pokok <b x-text="info?.bagian?.pokok"></b></p>
+                <p class="tj-bagi">Lebih bayar <b x-text="info?.bagian?.lebih"></b></p>
             </x-kartu>
 
             @if ($ubah)
@@ -104,56 +118,57 @@
                         <div class="flex justify-between"><dt class="text-slate-500">Jumlah</dt><dd class="font-semibold tabular-nums">{{ Fungsi::rupiah($bagianLama['jumlah']) }}</dd></div>
                         <div class="flex justify-between"><dt class="text-slate-500">Pokok / jasa</dt><dd class="tabular-nums">{{ Fungsi::angka($bagianLama['pokok']) }} / {{ Fungsi::angka($bagianLama['jasa']) }}</dd></div>
                         @if ($bagianLama['lebih'])<div class="flex justify-between"><dt class="text-slate-500">Lebih bayar</dt><dd class="tabular-nums">{{ Fungsi::angka($bagianLama['lebih']) }}</dd></div>@endif
+                        <div class="flex justify-between gap-4"><dt class="text-slate-500">Kode Rekening</dt><dd class="text-right">{{ \App\Models\Akun::rekening(Fungsi::rekeningJurnal($ubah)) ?: '–' }}</dd></div>
+                        <div class="flex justify-between gap-4"><dt class="text-slate-500">Waktu entry</dt><dd class="text-right">{{ Fungsi::dientry($ubah->tglUpdate, $ubah->updated) }}</dd></div>
                     </dl>
                 </x-kartu>
             @endif
         </div>
     </div>
     @else
-    @php $bolehUbah = auth()->user()->punyaPeran('Staf Operasional', 'Staf Akuntansi'); @endphp
-    @if ($bolehUbah)<x-tombol :href="route('cicilan.tambah')" ikon="tambah" class="mb-6">Entry cicilan</x-tombol>@endif
-
     <x-kartu rapat judul="Daftar cicilan" :keterangan="Fungsi::tanggal($dari).' s.d. '.Fungsi::tanggal($sampai)">
-        <x-slot:aksi>
-            <form method="GET" class="flex flex-wrap items-end gap-2">
-                <x-field name="dari" label="Dari" jenis="date" :value="$dari" />
-                <x-field name="sampai" label="Sampai" jenis="date" :value="$sampai" />
-                <x-field name="cari" label="Kontrak / nama" :value="$cari" class="w-44" />
-                <x-tombol-filter />
-                <x-tombol :href="request()->fullUrlWithQuery(['unduh' => 'excel'])" varian="sukses" ikon="unduh">Unduh Excel</x-tombol>
-            </form>
-        </x-slot:aksi>
-        <div class="overflow-x-auto">
+        <form method="GET" class="tj-filter print:hidden">
+            <x-field name="dari" label="Dari" jenis="date" :value="$dari" class="tj-separuh w-44" />
+            <x-field name="sampai" label="Sampai" jenis="date" :value="$sampai" class="tj-separuh w-44" />
+            <x-field name="cari" label="Kontrak / nama" :value="$cari" class="w-56" placeholder="Nomor atau nama" />
+            <x-tombol-filter />
+        </form>
+        <style>.cic-daftar th, .cic-daftar td { padding-left: 9px; padding-right: 9px; } .cic-daftar th { white-space: normal; } @media screen { .cic-daftar tbody td { padding-top: 6px !important; padding-bottom: 6px !important; line-height: 1.35; } }</style>
+        <div class="cic-daftar overflow-x-auto">
             <table class="tabel">
-                <thead><tr><th>Tanggal</th><th>No bukti</th><th>NK</th><th>Nama</th><th>Wilayah</th><th class="angka">Pokok</th><th class="angka">Jasa</th><th class="angka">Lebih</th><th class="angka">Jumlah</th><th>Dicatat</th>@if ($bolehUbah)<th class="text-right">Aksi</th>@endif</tr></thead>
+                <thead><tr><th>Tanggal</th><th>No Bukti</th><th>No Kontrak</th><th>Nama</th><th class="angka">Pokok</th><th class="angka">Jasa</th><th class="angka">Jumlah</th><th>Kode Rekening</th><th>Keterangan</th><th>Waktu entry /<br>diperbarui oleh</th>@if ($bolehUbah)<th class="text-right">Aksi</th>@endif</tr></thead>
                 <tbody>
                     @forelse ($daftarCicilan as $c)
                         <tr>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($c['tanggal']) }}</td>
                             <td class="whitespace-nowrap font-mono text-xs">{{ $c['no_bukti'] ?? '–' }}</td>
                             <td>@if ($c['nama'])<a href="{{ route('kartu-piutang', ['kontrak' => $c['no_kontrak']]) }}" class="tautan">{{ $c['no_kontrak'] }}</a>@else{{ $c['no_kontrak'] ?: '–' }}@endif</td>
-                            <td>{{ $c['nama'] ?? 'Tidak ada di data mitra' }}</td>
-                            <td class="text-xs">{{ $c['wilayah'] }}</td>
+                            <td style="min-width: 150px">{{ $c['nama'] ?? 'Tidak ada di data mitra' }}</td>
                             <td class="angka">{{ Fungsi::angka($c['pokok']) }}</td>
                             <td class="angka">{{ Fungsi::angka($c['jasa']) }}</td>
-                            <td class="angka">{{ $c['lebih'] ? Fungsi::angka($c['lebih']) : '–' }}</td>
-                            <td class="angka font-semibold">{{ Fungsi::angka($c['jumlah']) }}</td>
-                            <td class="text-xs text-slate-500">{{ $c['dicatat'] ?? '–' }}</td>
+                            <td class="angka font-semibold">{{ Fungsi::angka($c['pokok'] + $c['jasa']) }}@if ($c['lebih'])<p class="text-xs font-normal text-slate-500">kelebihan {{ Fungsi::angka($c['lebih']) }}</p>@endif</td>
+                            <td class="text-xs">{{ $c['korek'] ?: '–' }}</td>
+                            <td class="text-xs text-slate-600" style="min-width: 190px">{{ $c['ket'] ?: '–' }}</td>
+                            <td class="text-xs" style="white-space: nowrap">{{ Fungsi::waktuEntry($c['waktu']) }}<br>oleh {{ $c['dicatat'] ?? '–' }}</td>
                             @if ($bolehUbah)
                                 <td class="text-right">@if ($c['jurnal']?->bolehDiubah())<x-tombol :href="route('cicilan.edit', $c['jurnal'])" varian="sekunder" kecil ikon="ubah" title="Ubah cicilan {{ $c['jurnal']->nobukti }}">Edit</x-tombol>@else<span class="text-xs text-slate-400">data lama</span>@endif</td>
                             @endif
                         </tr>
                     @empty
-                        <tr><td colspan="{{ $bolehUbah ? 11 : 10 }}" class="py-10 text-center text-slate-500">Belum ada cicilan pada periode ini.</td></tr>
+                        <tr><td colspan="{{ $bolehUbah ? 11 : 10 }}"><x-kosong ikon="uang">
+                            Belum ada cicilan pada periode ini.
+                            @if ($bolehUbah)
+                                <x-slot:aksi><x-tombol :href="route('cicilan.tambah')" varian="sekunder" ikon="tambah">Entry cicilan</x-tombol></x-slot:aksi>
+                            @endif
+                        </x-kosong></td></tr>
                     @endforelse
                 </tbody>
                 @if ($daftarCicilan->isNotEmpty())
                     <tfoot class="bg-slate-50 font-semibold">
-                        <tr><td colspan="5" class="px-3 py-2.5">Jumlah ({{ $daftarCicilan->count() }} transaksi)</td>
+                        <tr><td colspan="4" class="px-3 py-2.5">Jumlah ({{ $daftarCicilan->count() }} transaksi)</td>
                             <td class="angka px-3">{{ Fungsi::angka($daftarCicilan->sum('pokok')) }}</td>
                             <td class="angka px-3">{{ Fungsi::angka($daftarCicilan->sum('jasa')) }}</td>
-                            <td class="angka px-3">{{ Fungsi::angka($daftarCicilan->sum('lebih')) }}</td>
-                            <td class="angka px-3">{{ Fungsi::angka($daftarCicilan->sum('jumlah')) }}</td><td></td>@if ($bolehUbah)<td></td>@endif</tr>
+                            <td class="angka px-3">{{ Fungsi::angka($daftarCicilan->sum('pokok') + $daftarCicilan->sum('jasa')) }}@if ($daftarCicilan->sum('lebih'))<p class="text-xs font-normal text-slate-500">kelebihan {{ Fungsi::angka($daftarCicilan->sum('lebih')) }}</p>@endif</td><td colspan="3"></td>@if ($bolehUbah)<td></td>@endif</tr>
                     </tfoot>
                 @endif
             </table>

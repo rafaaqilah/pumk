@@ -1,12 +1,12 @@
 @php
     use App\Support\Fungsi;
-    $bolehEntry = auth()->user()->punyaPeran('Staf Operasional');
+    $bolehEntry = auth()->user()->punyaPeran('Unit TJSL');
     $halaman = $halaman ?? 'daftar';
 @endphp
 <x-layouts.app judul="Mitra Binaan" subjudul="Mitra yang sudah diterima dan memiliki kontrak · satu baris per nomor kontrak">
     <div>
         @if ($halaman === 'form')
-            <div class="mb-6"><x-tombol :href="route('mitra')" varian="sekunder" ikon="kembali">Kembali ke daftar Mitra Binaan</x-tombol></div>
+            <x-slot:aksi><x-tombol :href="route('mitra')" varian="sekunder" ikon="kembali">Kembali ke daftar Mitra Binaan</x-tombol></x-slot:aksi>
         @endif
 
         @if ($ubah && $bolehEntry && $halaman === 'form')
@@ -26,11 +26,10 @@
                     <div class="rp-kelompok">
                         <div class="rp-bagian-judul"><div><p class="rp-judul">Usaha &amp; lokasi</p><p class="rp-ket">Lokasi = kabupaten/kota dan provinsi</p></div></div>
                         <div class="rp-grid rp-3">
-                            <x-field name="nama_usaha" label="Nama perusahaan / usaha" :value="$ubah->namaPerusahaan" />
+                            <x-field name="nama_usaha" label="Nama perusahaan / usaha" class="rp-penuh" :value="$ubah->namaPerusahaan" />
                             <x-field name="sektor" label="Sektor usaha" jenis="select" wajib :value="$ubah->sektor" :opsi="array_combine(config('tjsl.sektor'), config('tjsl.sektor'))" />
                             <x-field name="mulai_usaha" label="Mulai usaha" jenis="date" :max="now()->toDateString()" :value="$ubah->mulai_usaha?->toDateString()" />
                             <x-pilih-wilayah :provinsi="$ubah->provinsi" :kabupaten="$ubah->kabupaten" />
-                            <div class="rp-spasi"></div>
                             <x-field name="alamat_usaha" label="Alamat usaha" :value="$ubah->alamat_usaha" class="rp-penuh" />
                         </div>
                     </div>
@@ -52,22 +51,22 @@
                 ['Lunas', 'Lunas', $jumlahStatus['Lunas'] ?? 0, 'Pinjaman sudah selesai dibayar', ['#F5F3FF', '#6D28D9', '#DDD6FE']],
             ];
             if (($jumlahStatus['Hapus Buku'] ?? 0) > 0) {
-                $kartuStatus[] = ['Hapus Buku', 'Hapus Buku', $jumlahStatus['Hapus Buku'], 'Piutang dihapusbukukan', ['#FEF2F2', '#B91C1C', '#FECACA']];
+                $kartuStatus[] = ['Hapus Buku', 'Hapus Buku', $jumlahStatus['Hapus Buku'], 'Piutang dihapusbukukan', ['#F1F5F9', '#475569', '#CBD5E1']];
             }
         @endphp
         <div class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             @foreach ($kartuStatus as [$nilai, $label, $jml, $ket, [$latar, $teks, $garis]])
                 @php $dipilih = (string) $statusAktif === (string) $nilai; @endphp
-                <a href="{{ request()->fullUrlWithQuery(['status' => $nilai ?: null, 'page' => null]) }}" class="rounded-2xl p-4 shadow-sm transition"
+                <a href="{{ request()->fullUrlWithQuery(['status' => $nilai ?: null, 'page' => null]) }}" class="rp-kartu-ringkas"
                    style="background: {{ $latar }}; box-shadow: inset 0 0 0 {{ $dipilih ? '2px '.$teks : '1px '.$garis }}">
-                    <p class="text-xs font-semibold uppercase tracking-wide" style="color: {{ $teks }}">{{ $label }}</p>
-                    <p class="mt-1 text-2xl font-bold tabular-nums" style="color: {{ $teks }}">{{ $jml }}</p>
-                    <p class="text-xs text-slate-600">{{ $ket }}</p>
+                    <p class="rp-kr-label" style="color: {{ $teks }}">{{ $label }}</p>
+                    <p class="rp-kr-nilai" style="color: {{ $teks }}">{{ \App\Support\Fungsi::angka($jml * 100) }}</p>
+                    <p class="rp-kr-ket">{{ $ket }}</p>
                 </a>
             @endforeach
         </div>
         <x-kartu rapat>
-            <form method="GET" class="flex flex-wrap items-end gap-3 border-b border-slate-100 px-6 py-4">
+            <form method="GET" class="tj-filter">
                 @if ($statusAktif)<input type="hidden" name="status" value="{{ $statusAktif }}">@endif
                 <x-field name="cari" label="Cari" :value="$filter['cari'] ?? null" placeholder="No kontrak, nama, usaha" class="w-full sm:w-64" />
                 <x-pilih-wilayah :provinsi="$filter['provinsi'] ?? null" :kabupaten="$filter['kabupaten'] ?? null" :wajib="false" kosong="Semua" />
@@ -95,7 +94,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="py-10 text-center text-slate-500">Belum ada Mitra Binaan yang cocok.</td></tr>
+                            <tr><td colspan="6" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Belum ada Mitra Binaan yang cocok.</x-kosong></td></tr>
                         @endforelse
                     </tbody>
                 </table>

@@ -12,4 +12,4 @@
     $gaya = (string) $nilai === 'Lunas' ? 'background:#F5F3FF;color:#6D28D9;--tw-ring-color:#DDD6FE' : null;
     if ($gaya) { $warna = ''; }
 @endphp
-<span {{ $attributes->merge(['class' => 'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset '.$warna]) }} @if ($gaya) style="{{ $gaya }}" @endif>{{ $slot->isEmpty() ? $nilai : $slot }}</span>
+<span {{ $attributes->merge(['class' => 'tj-pil inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset '.$warna]) }} @if ($gaya) style="{{ $gaya }}" @endif>{{ $slot->isEmpty() ? $nilai : $slot }}</span>

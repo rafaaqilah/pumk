@@ -8,7 +8,7 @@
         'hantu' => 'text-navy-700 hover:bg-navy-50 focus-visible:ring-navy-200',
     ][$varian] ?? 'bg-navy-800 text-white';
 
-    $dasar = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl font-semibold transition focus:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-60 '
+    $dasar = 'tj-tombol tj-tombol-'.$varian.($kecil ? ' tj-kecil' : '').' inline-flex min-h-11 items-center justify-center gap-2 rounded-xl font-semibold transition focus:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-60 '
         .($kecil ? 'px-3 text-xs' : 'px-5 text-sm');
 @endphp
 @if ($href)

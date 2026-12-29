@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Akun;
 use App\Models\Konfirmasi;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,7 @@ class VerifikasiController extends Controller
     {
         $status = $request->validate(['status' => ['nullable', Rule::in(['Menunggu', 'Diterima', 'Ditolak'])]])['status'] ?? 'Menunggu';
 
-        $daftarKonfirmasi = Konfirmasi::query()->with(['pengguna.kontrak', 'jurnal'])
+        $daftarKonfirmasi = Konfirmasi::query()->with(['pengguna.kontrak', 'jurnal.detail'])
             ->where('status', $status)
             ->orderBy($status === 'Menunggu' ? 'created_at' : 'updated_at', $status === 'Menunggu' ? 'asc' : 'desc')
             ->paginate(25)->withQueryString();
@@ -33,6 +34,7 @@ class VerifikasiController extends Controller
             'daftarKonfirmasi' => $daftarKonfirmasi,
             'status' => $status,
             'lihat' => $lihat,
+            'pilihanRekening' => collect(Akun::REKENING)->map(fn ($nama, $kode) => $kode.' '.$nama)->all(),
             'posisi' => $lihat?->pengguna?->kontrak ? Fungsi::posisi($lihat->pengguna->kontrak, now()->toDateString()) : null,
             'rincian' => ($lihat && $lihat->status === 'Menunggu' && $lihat->pengguna?->kontrak)
                 ? rescue(fn () => Fungsi::bagiCicilan($lihat->pengguna->kontrak, Fungsi::sen($lihat->jumlah), $lihat->tanggal_bayar->toDateString()), null, false)
@@ -42,8 +44,9 @@ class VerifikasiController extends Controller
 
     public function terima(Request $request, Konfirmasi $konfirmasi): RedirectResponse
     {
-        // Penerimaan cicilan selalu masuk ke rekening BRI perusahaan
-        $data = ['rekening' => config('tjsl.bank_utama')];
+        $data = $request->validate(['kode_rekening' => ['required', Rule::in(array_keys(Akun::REKENING))]], [
+            'kode_rekening.required' => 'Kode Rekening wajib dipilih.', 'kode_rekening.in' => 'Kode Rekening hanya boleh Kas, BRI, atau Mandiri.',
+        ]);
 
         $jurnal = DB::transaction(function () use ($konfirmasi, $data, $request) {
             $konfirmasi = Konfirmasi::query()->lockForUpdate()->findOrFail($konfirmasi->id);
@@ -59,7 +62,7 @@ class VerifikasiController extends Controller
                 $kontrak,
                 $konfirmasi->tanggal_bayar->toDateString(),
                 Fungsi::sen($konfirmasi->jumlah),
-                $data['rekening'],
+                $data['kode_rekening'],
                 "Cicilan {$kontrak->no_kontrak} a.n. {$kontrak->nama_peminjam} (konfirmasi #{$konfirmasi->id})",
                 'konfirmasi:'.$konfirmasi->id,
                 $request->user(),

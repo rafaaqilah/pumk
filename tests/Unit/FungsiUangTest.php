@@ -21,7 +21,8 @@ class FungsiUangTest extends TestCase
 
     public function test_jasa_dan_angsuran_bulanan(): void
     {
-        $this->assertSame(Fungsi::sen(720000), Fungsi::hitungJasa(Fungsi::sen(12000000), 6, 12));
+        // Persen jasa = tingkat efektif per tahun (PER-1/MBU/03/2023), jadi lebih kecil dari 6% x 12 juta
+        $this->assertSame(Fungsi::sen(393566), Fungsi::hitungJasa(Fungsi::sen(12000000), 6, 12));
         $this->assertSame(Fungsi::sen(1060000), Fungsi::angsuranBulanan(Fungsi::sen(12000000), Fungsi::sen(720000), 12));
     }
 }

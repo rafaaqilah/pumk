@@ -5,21 +5,27 @@ namespace App\Http\Controllers;
 use App\Models\Jurnal;
 use App\Models\Konfirmasi;
 use App\Models\KritikSaran;
+use App\Models\Mitra;
 use App\Models\Proposal;
 use App\Models\User;
 use App\Support\Fungsi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Menu Dashboard Tim TJSL: uang masuk hari ini dan bulan ini (langsung dari jurnal),
- * kolektibilitas per wilayah, pekerjaan yang menunggu, dan pintasan entry.
+ * Menu Dashboard Tim TJSL: uang masuk bulan ini (langsung dari jurnal),
+ * kolektibilitas per bulan dan per wilayah, pekerjaan yang menunggu, dan pintasan entry.
  */
 class DashboardController extends Controller
 {
     public function index(Request $request): View
     {
+        $pilihan = $request->validate(['bulan' => ['nullable', 'integer', 'between:1,12'], 'tahun' => ['nullable', 'integer', 'between:1990,2100']]);
         $hariIni = now()->toDateString();
         $awalBulan = now()->startOfMonth()->toDateString();
 
@@ -33,12 +39,14 @@ class DashboardController extends Controller
         $jumlahMasuk = fn ($daftar) => $daftar->sum(fn (Jurnal $j) => Fungsi::bagianJurnal($j)['jumlah']);
         $bagian = fn ($daftar, $nama) => $daftar->sum(fn (Jurnal $j) => Fungsi::bagianJurnal($j)[$nama]);
 
-        $semua = Fungsi::daftarPosisi($hariIni)->filter(fn ($b) => $b['posisi']['disalurkan'] && ! $b['posisi']['lunas']);
+        $semua = $this->berjalan($hariIni);
 
-        $perKolektibilitas = collect(array_keys(config('tjsl.kolektibilitas')))->mapWithKeys(fn ($k) => [$k => [
-            'jumlah' => $semua->where('posisi.kolektibilitas', $k)->count(),
-            'saldo' => $semua->where('posisi.kolektibilitas', $k)->sum('posisi.saldo_pokok'),
-        ]]);
+        // Kolektibilitas dua bulan berdampingan: bulan yang dipilih (awalnya bulan ini) dan bulan sebelumnya
+        $dipilih = Carbon::create((int) ($pilihan['tahun'] ?? now()->year), (int) ($pilihan['bulan'] ?? now()->month), 1)->min(now()->startOfMonth());
+        $kolektibilitas = [
+            $this->kolektibilitasBulan($dipilih->copy()->subMonth(), $semua),
+            $this->kolektibilitasBulan($dipilih, $semua),
+        ];
 
         $perProvinsi = $semua->groupBy(fn ($b) => $b['kontrak']->provinsi)->map(fn ($g) => [
             'jumlah' => $g->count(),
@@ -48,27 +56,89 @@ class DashboardController extends Controller
         ])->sortKeys();
 
         return view('dashboard', [
-            'hariIni' => $uangMasuk->filter(fn ($j) => $j->tanggal->toDateString() === $hariIni),
-            'masukHariIni' => $jumlahMasuk($uangMasuk->filter(fn ($j) => $j->tanggal->toDateString() === $hariIni)),
             'masukBulanIni' => $jumlahMasuk($uangMasuk),
             'pokokBulanIni' => $bagian($uangMasuk, 'pokok'),
             'jasaBulanIni' => $bagian($uangMasuk, 'jasa'),
             'transaksiTerakhir' => $uangMasuk->take(8),
-            'perKolektibilitas' => $perKolektibilitas,
+            'kolektibilitas' => $kolektibilitas,
+            'dipilih' => $dipilih,
+            'jumlahKontrak' => $semua->count(),
             'perProvinsi' => $perProvinsi,
             'totalSaldo' => $semua->sum('posisi.saldo_pokok'),
             'totalTunggakan' => $semua->sum('posisi.tunggakan'),
-            'menunggak' => $semua->filter(fn ($b) => $b['posisi']['tunggakan'] > 0)
-                ->sortByDesc(fn ($b) => $b['posisi']['telat'])->take(6),
+            'jumlahMenunggak' => ($menunggak = $this->menunggak($semua))->count(),
+            'menunggak' => $menunggak->take(6),
             'tugas' => $this->hitungTugas($request->user()),
             'manager' => $this->ringkasanManager($request->user()),
         ]);
     }
 
-    /** Angka tambahan untuk dashboard Manager: kinerja program dan penerimaan per bulan tahun berjalan. */
+    /** Pinjaman yang berjalan (sudah disalurkan dan belum lunas) per tanggal. */
+    private function berjalan(string $tanggal, array $filter = []): Collection
+    {
+        return Fungsi::daftarPosisi($tanggal, $filter)->filter(fn ($b) => $b['posisi']['disalurkan'] && ! $b['posisi']['lunas'])->values();
+    }
+
+    private function menunggak(Collection $daftar): Collection
+    {
+        return $daftar->filter(fn ($b) => $b['posisi']['tunggakan'] > 0)->sortByDesc(fn ($b) => $b['posisi']['telat'])->values();
+    }
+
+    /**
+     * Jumlah mitra dan saldo pokok per kategori untuk satu bulan: bulan yang sudah lewat per akhir bulan, bulan berjalan per hari ini.
+     *
+     * @return array{judul:string, tanggal:string, kategori:array<string, array{jumlah:int, saldo:int}>, pkbl:int, lama:bool}
+     */
+    private function kolektibilitasBulan(Carbon $bulan, Collection $hariIni): array
+    {
+        $berjalan = $bulan->isSameMonth(now());
+        $tanggal = $berjalan ? now()->toDateString() : $bulan->copy()->endOfMonth()->toDateString();
+        $daftar = match (true) {
+            $berjalan => $hariIni,
+            // Posisi kontrak lama tidak berubah sejak 30 Juni 2024, jadi cukup kontrak lain yang dihitung ulang
+            $tanggal >= Mitra::AKHIR_PKBL => $hariIni->where('posisi.dari_pkbl', true)->concat($this->berjalan($tanggal, ['selain_pkbl' => true])),
+            default => $this->berjalan($tanggal),
+        };
+
+        return [
+            'judul' => 'Per '.Fungsi::tanggal($bulan, 'F Y'),
+            'tanggal' => $tanggal,
+            'kategori' => collect(array_keys(config('tjsl.kolektibilitas')))->mapWithKeys(fn ($k) => [$k => [
+                'jumlah' => ($isi = $daftar->where('posisi.kolektibilitas', $k))->count(),
+                'saldo' => $isi->sum('posisi.saldo_pokok'),
+            ]])->all(),
+            // Kontrak lama PKBL yang belum ada transaksi baru: posisinya tetap per 30 Juni 2024
+            'pkbl' => $tanggal > Mitra::AKHIR_PKBL ? $daftar->where('posisi.dari_pkbl', true)->count() : 0,
+            'lama' => $tanggal < Mitra::AKHIR_PKBL,
+        ];
+    }
+
+    /** Semua Mitra Binaan yang menunggak, dibuka dari kartu "Perlu ditagih". Manager dan VP hanya melihat. */
+    public function perluDitagih(Request $request): View
+    {
+        $filter = $request->validate([
+            'cari' => ['nullable', 'string', 'max:100'],
+            'provinsi' => ['nullable', Rule::in(array_keys(config('tjsl.wilayah')))],
+            'kabupaten' => ['nullable', 'string', 'max:60'],
+            'sektor' => ['nullable', Rule::in(config('tjsl.sektor'))],
+            'kolektibilitas' => ['nullable', Rule::in(array_keys(config('tjsl.kolektibilitas')))],
+        ]);
+        $semua = $this->menunggak(Fungsi::daftarPosisi(now()->toDateString(), $filter)
+            ->filter(fn ($b) => $b['posisi']['disalurkan'] && ! $b['posisi']['lunas']));
+        $hal = LengthAwarePaginator::resolveCurrentPage();
+
+        return view('perlu-ditagih', [
+            'daftar' => new LengthAwarePaginator($semua->forPage($hal, 25)->values(), $semua->count(), 25, $hal, ['path' => $request->url(), 'query' => $request->except('page')]),
+            'total' => $semua->sum('posisi.tunggakan'),
+            'pkbl' => $semua->where('posisi.dari_pkbl', true)->count(),
+            'filter' => $filter,
+        ]);
+    }
+
+    /** Angka tambahan untuk dashboard Manager dan VP: kinerja program dan penerimaan per bulan tahun berjalan. */
     private function ringkasanManager(User $pengguna): ?array
     {
-        if (! $pengguna->punyaPeran(User::MANAGER)) {
+        if (! $pengguna->punyaPeran(...User::PIMPINAN)) {
             return null;
         }
 
@@ -102,12 +172,12 @@ class DashboardController extends Controller
     {
         $tugas = ['verifikasi' => 0, 'kritik-saran' => 0, 'proposal' => 0, 'tagihan' => 0];
 
-        // Manager hanya melihat dashboard dan laporan, tidak ada pekerjaan yang ditindaklanjuti
-        if ($pengguna->punyaPeran(User::MANAGER)) {
+        // Manager dan VP hanya melihat dashboard dan laporan, tidak ada pekerjaan yang ditindaklanjuti
+        if ($pengguna->punyaPeran(...User::PIMPINAN)) {
             return $tugas + ['total' => 0];
         }
 
-        if ($pengguna->punyaPeran(User::OPERASIONAL, User::AKUNTANSI)) {
+        if ($pengguna->punyaPeran(User::UNIT)) {
             $tugas['verifikasi'] = Konfirmasi::query()->where('status', 'Menunggu')->count();
         }
         $tugas['kritik-saran'] = KritikSaran::query()->where('status', 'Baru')->count();

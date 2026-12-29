@@ -75,6 +75,12 @@ class Fungsi
         return $sen < 0 ? '-'.$teks : $teks;
     }
 
+    /** Nomor telepon untuk ditampilkan; isian PKBL yang hanya berupa "/" atau "-" dianggap kosong. */
+    public static function telepon(mixed $nilai): ?string
+    {
+        return trim((string) $nilai, ' /-0') !== '' ? trim((string) $nilai, ' /') : null;
+    }
+
     /** Format tampilan tanpa "Rp", mis. 1.500.000 (sen ikut tampil bila ada). */
     public static function angka(mixed $nilai): string
     {
@@ -86,6 +92,24 @@ class Fungsi
         }
 
         return $sen < 0 ? '-'.$teks : $teks;
+    }
+
+    /** Rupiah bulat tanpa sen, seperti contoh laporan perusahaan: 6.874.104.297 */
+    public static function bulat(int $sen): string
+    {
+        return number_format(round($sen / 100), 0, ',', '.');
+    }
+
+    /** Angka dua desimal seperti contoh Kartu Perkiraan dan Transaksi Jurnal: 6,400,000.00 */
+    public static function duaDesimal(int $sen): string
+    {
+        return number_format($sen / 100, 2, '.', ',');
+    }
+
+    /** Kode rekening 10 angka seperti contoh Neraca Saldo dan Kartu Perkiraan: 0101010204 */
+    public static function korek(mixed $kode): string
+    {
+        return str_pad(trim((string) $kode), 10, '0', STR_PAD_LEFT);
     }
 
     public static function rupiah(mixed $nilai): string
@@ -475,9 +499,10 @@ class Fungsi
     public static function daftarCicilan(string $dari, string $sampai, ?string $cari = null): Collection
     {
         $hasil = collect();
-        $isi = fn (Carbon $tgl, ?string $bukti, ?string $no, ?Mitra $m, array $b, ?string $oleh, ?Jurnal $j) => [
+        $isi = fn (Carbon $tgl, ?string $bukti, ?string $no, ?Mitra $m, array $b, ?string $oleh, ?Jurnal $j, mixed $korek, ?string $ket, mixed $waktu) => [
             'tanggal' => $tgl, 'no_bukti' => $bukti, 'no_kontrak' => $no, 'nama' => $m?->nama_peminjam, 'wilayah' => $m?->kabupaten,
             'pokok' => $b['pokok'], 'jasa' => $b['jasa'], 'lebih' => $b['lebih'], 'jumlah' => $b['pokok'] + $b['jasa'] + $b['lebih'], 'dicatat' => $oleh, 'jurnal' => $j,
+            'korek' => Akun::rekening($korek), 'ket' => trim((string) $ket, ' -'), 'waktu' => $waktu,
         ];
         $dicari = $cari ? Mitra::query()->cari($cari)->get(['id', 'nokontrak'])->map(fn ($m) => $m->no_kontrak)->all() : null;
 
@@ -491,7 +516,7 @@ class Fungsi
             foreach ($kartu as $a) {
                 $no = $nomor($a);
                 if ($dicari === null || in_array($no, $dicari, true)) {
-                    $hasil->push($isi($a->tgl, trim($a->nobukti, ' -') ?: null, $no, $mitra[$no] ?? null, ['pokok' => $a->pokok * 100, 'jasa' => $a->jasa * 100, 'lebih' => 0], trim($a->updated) ?: null, $jurnal[$a->nobukti] ?? null));
+                    $hasil->push($isi($a->tgl, trim($a->nobukti, ' -') ?: null, $no, $mitra[$no] ?? null, ['pokok' => $a->pokok * 100, 'jasa' => $a->jasa * 100, 'lebih' => 0], trim($a->updated) ?: null, $jurnal[$a->nobukti] ?? null, $a->korek, $a->ket, ($jurnal[$a->nobukti] ?? null)?->tglUpdate ?? $a->tglUpdate?->toDateString()));
                 }
             }
         }
@@ -499,7 +524,7 @@ class Fungsi
             Jurnal::query()->where('jenis', 'Angsuran')->where('tanggal', '>', self::BATAS_KARTU)->whereBetween('tanggal', [$dari, $sampai])
                 ->when($cari, fn ($q, $v) => $q->whereHas('kontrak', fn ($k) => $k->cari($v)))
                 ->with(['detail', 'kontrak'])->orderBy('tanggal')->orderBy('id_opex')->get()
-                ->each(fn (Jurnal $j) => $hasil->push($isi($j->tanggal, $j->nobukti, $j->no_kontrak, $j->kontrak, self::bagianJurnal($j), trim($j->updated) ?: null, $j)));
+                ->each(fn (Jurnal $j) => $hasil->push($isi($j->tanggal, $j->nobukti, $j->no_kontrak, $j->kontrak, self::bagianJurnal($j), trim($j->updated) ?: null, $j, self::rekeningJurnal($j), $j->keterangan, $j->tglUpdate)));
         }
 
         return $hasil;
@@ -539,6 +564,9 @@ class Fungsi
             ->sektor($filter['sektor'] ?? null)
             ->when($filter['tahun'] ?? null, fn ($q, $v) => $q->whereYear('tglkontrak', $v))
             ->when($filter['status'] ?? null, fn ($q, $v) => $q->status($v))
+            // Hanya kontrak yang posisinya masih berjalan: kontrak baru, atau kontrak lama yang sudah ada transaksi baru
+            ->when($filter['selain_pkbl'] ?? false, fn ($q) => $q->where(fn ($w) => $w->whereNotNull('mitra.id_proposal')->orWhere('mitra.tglkontrak', '>', Mitra::AKHIR_PKBL)
+                ->orWhereIn('mitra.nokontrak', self::transaksiBaru()->distinct()->select('nokontrak'))))
             // Kontrak yang sudah dihapusbukukan tidak ikut kolektibilitas, tunggakan, dan kinerja
             ->unless($filter['termasuk_hapus_buku'] ?? false, fn ($q) => $q->whereRaw(Mitra::SQL_STATUS." != 'Hapus Buku'"))
             ->orderBy('nokontrak')
@@ -735,6 +763,41 @@ class Fungsi
         DB::table('jurnal')->where('id_opex', $jurnal->id_opex)->update(['pemasukan' => 0, 'pengeluaran' => 0, 'nokontrak' => null]);
     }
 
+    /** Akun kas/bank yang didebet pada satu jurnal cicilan. */
+    public static function rekeningJurnal(Jurnal $jurnal): ?string
+    {
+        return $jurnal->detail->first(fn ($d) => str_starts_with($d->id_akun, '10101') && self::sen($d->pemasukan) > 0)?->id_akun;
+    }
+
+    /** Waktu entry dari server (jurnal.tglUpdate), mis. "28 Des 2026, 14:35 WIB". Data lama yang jamnya tidak tercatat hanya tanggal. */
+    public static function waktuEntry(mixed $waktu, bool $jam = true): string
+    {
+        $teks = trim((string) $waktu);
+        if ($teks === '' || $teks < '1990-01-01') {
+            return '–';
+        }
+        $waktu = Carbon::parse($teks);
+
+        return self::tanggal($waktu).($jam && $waktu->format('H:i:s') !== '00:00:00' ? ', '.$waktu->format('H:i').' WIB' : '');
+    }
+
+    /** Waktu entry dan nama penginput, mis. "28 Des 2026, 14:35 WIB oleh ops01". */
+    public static function dientry(mixed $waktu, ?string $oleh): string
+    {
+        $waktu = self::waktuEntry($waktu);
+        $oleh = trim((string) $oleh);
+
+        return $waktu === '–' ? ($oleh ?: '–') : $waktu.($oleh ? ' oleh '.$oleh : '');
+    }
+
+    /** Nama bulan cicilan menurut jadwal kontrak, mis. "November 2026". Null bila angsuran_ke kosong. */
+    public static function bulanCicilan(?Mitra $kontrak, mixed $ke, string $format = 'F Y'): ?string
+    {
+        $a = $kontrak && $ke ? collect(self::jadwal($kontrak))->firstWhere('ke', (int) $ke) : null;
+
+        return $a ? self::tanggal($a['jatuh_tempo'], $format) : null;
+    }
+
     /** Nomor bukti: BKM (angsuran), BKK (penyaluran), BM (lainnya) + YYYYMM + urut 4 digit. */
     public static function nomorBukti(string $jenis, string $tanggal): string
     {
@@ -885,6 +948,7 @@ class Fungsi
         ?string $keterangan,
         ?string $referensi,
         ?array $bagianManual = null,
+        ?string $rekening = null,
     ): Jurnal {
         if ($jurnal->jenis !== 'Angsuran') {
             throw ValidationException::withMessages(['no_kontrak' => 'Jurnal ini bukan jurnal cicilan.']);
@@ -894,10 +958,11 @@ class Fungsi
         }
 
         $kontrakLama = $jurnal->kontrak;
-        $hasil = DB::transaction(function () use ($jurnal, $kontrak, $tanggal, $jumlah, $keterangan, $referensi, $bagianManual) {
+        $hasil = DB::transaction(function () use ($jurnal, $kontrak, $tanggal, $jumlah, $keterangan, $referensi, $bagianManual, $rekening) {
             Mitra::query()->whereIn('id', array_filter([$kontrak->id, $jurnal->kontrak?->id]))->lockForUpdate()->get();
             $jurnal = Jurnal::query()->with(['detail', 'kontrak'])->lockForUpdate()->findOrFail($jurnal->id_opex);
-            $rekening = $jurnal->detail->first(fn ($d) => self::sen($d->pemasukan) > 0)?->id_akun ?? config('tjsl.bank_utama');
+            // Kode Rekening yang dipilih; tanpa pilihan, rekening jurnal lama dipertahankan
+            $rekening ??= self::rekeningJurnal($jurnal) ?? config('tjsl.bank_utama');
 
             // Keluarkan cicilan lama dari perhitungan; bila validasi gagal, transaksi dibatalkan dan data lama kembali
             self::lepasCicilan($jurnal);
@@ -1393,7 +1458,7 @@ class Fungsi
         $susunan = [
             'terima' => [
                 'Pengembalian Pinjaman Mitra Binaan', 'Angsuran Belum Teridentifikasi', 'Pendapatan Jasa Administrasi Pinjaman',
-                'Pendapatan Jasa Giro/Bunga Deposito', 'Pendapatan lain-lain',
+                'Pendapatan Jasa Administrasi Kolaborasi BRI', 'Pendapatan Jasa Giro/Bunga Deposito', 'Pendapatan lain-lain',
             ],
             'keluar' => [
                 'Penyaluran Pinjaman Kemitraan', 'Dana Pembinaan Kemitraan', 'Dana Bina Lingkungan', 'Beban Pembinaan',
@@ -1408,7 +1473,8 @@ class Fungsi
         $tujuan = function (string $kode, string $asli, int $arus) use ($akun): array {
             return match (true) {
                 $asli === '101120000' => ['terima', 'Pendapatan lain-lain'], // Jurnal Silang: pemindahan kas ke bank, jumlahnya saling menutup
-                in_array($asli, ['403010300', '403030100'], true) => ['terima', 'Pendapatan lain-lain'], // mitra WO
+                $asli === '403030100' => ['terima', 'Pendapatan lain-lain'], // piutang hapus buku
+                $asli === '403020103' => ['terima', 'Pendapatan Jasa Administrasi Kolaborasi BRI'],
                 $asli === '412020500' => ['keluar', 'Pembayaran Kelebihan Angsuran'],
                 str_starts_with($asli, '1010602') => $arus >= 0 ? ['terima', 'Pengembalian Pinjaman Mitra Binaan'] : ['keluar', 'Pembayaran Kelebihan Angsuran'],
                 in_array($kode, [$akun['piutang'], $akun['piutang_bermasalah']], true) => $arus >= 0 ? ['terima', 'Pengembalian Pinjaman Mitra Binaan'] : ['keluar', 'Penyaluran Pinjaman Kemitraan'],
@@ -1659,56 +1725,13 @@ class Fungsi
     }
 
     /* =========================================================
-     |  PENYISIHAN PIUTANG (kertas kerja aging)
+     |  PENYISIHAN PIUTANG (saldo per sektor untuk laporan)
      * ========================================================= */
 
     /** Saldo alokasi penyisihan per sektor (sen) s.d. tanggal, dari akun 101070N00. */
     public static function penyisihanPerSektor(string $tanggal): array
     {
         return self::saldoPerSektor(config('tjsl.akun.penyisihan_piutang'), $tanggal);
-    }
-
-    /** Riwayat jurnal penyisihan: posisi per sektor pada setiap tanggal jurnal penyisihan (terbaru dulu). */
-    public static function riwayatPenyisihan(int $batas = 24): Collection
-    {
-        return Jurnal::query()->where('jenis', 'Penyisihan')->where('tanggal', '>=', '1990-01-01')->orderByDesc('tanggal')->orderByDesc('id_opex')->get()
-            ->groupBy(fn (Jurnal $j) => $j->tanggal->toDateString())->take($batas)
-            ->map(fn (Collection $jurnal, string $tgl) => ['sektor' => self::penyisihanPerSektor($tgl), 'bukti' => $jurnal->pluck('nobukti')->unique()->values()->all()]);
-    }
-
-    /**
-     * Simpan hasil kertas kerja: saldo penyisihan seharusnya per sektor. Selisih dengan saldo
-     * akun Alokasi Penyisihan saat ini dijurnal otomatis.
-     *
-     * @param  array<string, int>  $nilaiSektor  sektor => sen
-     */
-    public static function simpanPenyisihan(string $tanggal, array $nilaiSektor, ?User $pengguna): ?Jurnal
-    {
-        $akun = config('tjsl.akun');
-
-        return DB::transaction(function () use ($tanggal, $nilaiSektor, $pengguna, $akun) {
-            $saatIni = self::penyisihanPerSektor($tanggal);
-            $baris = [];
-            foreach (config('tjsl.sektor') as $sektor) {
-                $selisih = ($nilaiSektor[$sektor] ?? 0) - ($saatIni[$sektor] ?? 0);
-                $beban = self::akunPosting($akun['beban_penyisihan'], $sektor, $selisih > 0);
-                $cadangan = self::akunPosting($akun['penyisihan_piutang'], $sektor, $selisih < 0);
-                if ($selisih > 0) {
-                    array_push($baris, [$beban, $selisih, 0], [$cadangan, 0, $selisih]);
-                } elseif ($selisih < 0) {
-                    array_push($baris, [$cadangan, -$selisih, 0], [$beban, 0, -$selisih]);
-                }
-            }
-
-            $jurnal = $baris ? self::simpanJurnal([
-                'tanggal' => $tanggal,
-                'jenis' => 'Penyisihan',
-                'keterangan' => 'Penyesuaian alokasi penyisihan piutang Mitra Binaan per '.self::tanggal($tanggal, 'd/m/Y').' (kertas kerja aging)',
-                'otomatis' => true,
-            ], $baris, $pengguna) : null;
-
-            return $jurnal;
-        });
     }
 
     /* =========================================================
@@ -1739,6 +1762,16 @@ class Fungsi
             $sheet = $buku->createSheet();
             $sheet->setTitle(mb_substr(preg_replace('/[\\\\\/\?\*\[\]:]/', '', $isi['nama']), 0, 31));
             $baris = 1;
+            // Logo PT INTI di baris paling atas, lalu judul laporan
+            $logo = public_path('img/logo-inti.png');
+            $geser = ! empty($isi['judul']) && is_file($logo) ? 1 : 0;
+            if ($geser) {
+                $gambar = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
+                $gambar->setName('Logo PT INTI')->setDescription('PT INTI (Persero)')->setPath($logo)->setHeight(44)
+                    ->setCoordinates('A1')->setOffsetX(4)->setOffsetY(4)->setWorksheet($sheet);
+                $sheet->getRowDimension(1)->setRowHeight(40);
+                $baris++;
+            }
             $jumlahKolom = max(1, count($isi['kolom'] ?? []), ...array_map(fn ($b) => count($b['sel'] ?? $b), $isi['baris'] ?: [[]]));
             $kolomAkhir = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($jumlahKolom);
 
@@ -1792,7 +1825,11 @@ class Fungsi
                 $lebar = $isi['lebar'][$k - 1] ?? null;
                 $lebar ? $sheet->getColumnDimension($huruf)->setWidth($lebar) : $sheet->getColumnDimension($huruf)->setAutoSize(true);
             }
+            // Saat Excel dicetak: semua kolom muat selebar kertas A4
+            $sheet->getPageSetup()->setPaperSize(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4)->setFitToWidth(1)->setFitToHeight(0)
+                ->setOrientation($jumlahKolom > 7 ? 'landscape' : 'portrait');
             foreach ($isi['format'] ?? [] as $rentang => $kode) {
+                $rentang = preg_replace_callback('/\d+$/', fn ($m) => (string) ((int) $m[0] + $geser), $rentang);
                 $sheet->getStyle($rentang)->getNumberFormat()->setFormatCode($kode);
             }
         }
@@ -1830,6 +1867,26 @@ class Fungsi
             ->mapWithKeys(fn (Akun $a) => [$a->korek => $a->korek.' · '.$a->nama])->all();
     }
 
+    /** Pilihan akun form jurnal: akun kas/bank hanya Kas, BRI, dan Mandiri. Akun kas/bank lain disembunyikan, tidak dihapus (dipakai data lama). */
+    public static function pilihanAkunJurnal(): array
+    {
+        return Akun::query()->aktif()->orderBy('korek')->get()->reject(fn (Akun $a) => $a->kas && ! isset(Akun::REKENING[trim($a->korek)]))
+            ->mapWithKeys(fn (Akun $a) => [$a->korek => $a->korek.' · '.$a->nama])->all();
+    }
+
+    /**
+     * Awalan akun yang bersangkutan untuk setiap jenis jurnal, menurut pemakaian di jurnal PKBL.
+     * Saldo Awal dan Umum tidak dibatasi. Ini hanya menyaring pilihan di form, tidak menolak jurnal.
+     */
+    public const AKUN_JURNAL = [
+        'Angsuran' => ['10101', '1010602', '1030402', '20104', '20105', '40301'],
+        'Penyaluran' => ['10101', '1010601'],
+        'Piutang' => ['10106', '10107', '10304', '10305', '20104', '20105'],
+        'Penyisihan' => ['10105', '10107', '10305', '403030200', '411'],
+        'Pendapatan' => ['10101', '10108', '20104', '20105', '402', '403'],
+        'Beban' => ['10101', '10109', '10110', '10202', '20101', '20102', '20103', '20104', '20106', '404', '405', '406', '407', '408', '409', '410', '412'],
+    ];
+
     /** Pilihan akun untuk Buku Besar: akun gabungan semua sektor, lalu akun per sektor. */
     public static function pilihanBukuBesar(): array
     {
@@ -1847,9 +1904,7 @@ class Fungsi
      */
     public static function menu(User $pengguna): array
     {
-        $ops = $pengguna->punyaPeran(User::OPERASIONAL);
-        $akt = $pengguna->punyaPeran(User::AKUNTANSI);
-        $mgr = $pengguna->punyaPeran(User::MANAGER);
+        $mgr = $pengguna->punyaPeran(...User::PIMPINAN);
         $adm = $pengguna->punyaPeran(User::ADMIN);
 
         $laporan = [
@@ -1866,7 +1921,7 @@ class Fungsi
             ['Kartu Piutang', 'kartu-piutang', 'kartu'],
         ];
 
-        // Manager: dashboard ringkasan dan laporan saja (hanya lihat)
+        // Manager dan VP: dashboard ringkasan dan laporan saja (hanya lihat)
         if ($mgr) {
             return [
                 'Utama' => [['Dashboard', 'dashboard', 'beranda']],
@@ -1902,7 +1957,6 @@ class Fungsi
             ['Rekap Penerimaan', 'rekap-penerimaan', 'uang'],
             ['Kolektibilitas', 'kolektibilitas', 'grafik'],
             ['Tunggakan & Surat Tagih', 'tagihan', 'surat'],
-            ['Penyisihan Piutang', 'penyisihan', 'timbangan'],
         ];
 
         $menu['Laporan'] = $laporan;

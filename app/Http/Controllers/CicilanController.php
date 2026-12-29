@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Akun;
 use App\Models\Jurnal;
 use App\Models\Mitra;
 use App\Support\Fungsi;
@@ -34,11 +35,11 @@ class CicilanController extends Controller
         if ($request->query('unduh') === 'excel') {
             return Fungsi::excel('Cicilan '.$dari.' sd '.$sampai, [[
                 'nama' => 'Cicilan', 'judul' => ['DAFTAR CICILAN ANGSURAN MITRA BINAAN', Fungsi::tanggal($dari, 'd F Y').' s.d. '.Fungsi::tanggal($sampai, 'd F Y')],
-                'kolom' => ['Tanggal', 'No bukti', 'NK', 'Nama', 'Kabupaten/kota', 'Pokok', 'Jasa', 'Lebih bayar', 'Jumlah', 'Dicatat oleh'],
+                'kolom' => ['Tanggal', 'No Bukti', 'No Kontrak', 'Nama', 'Pokok', 'Jasa', 'Jumlah', 'Kelebihan Bayar', 'Kode Rekening', 'Keterangan', 'Diperbarui oleh', 'Waktu entry'],
                 'baris' => [
-                    ...$daftarCicilan->map(fn ($c) => [$c['tanggal']->format('d/m/Y'), (string) $c['no_bukti'], (string) $c['no_kontrak'], (string) $c['nama'], (string) $c['wilayah'],
-                        Fungsi::rp($c['pokok']), Fungsi::rp($c['jasa']), Fungsi::rp($c['lebih']), Fungsi::rp($c['jumlah']), (string) $c['dicatat']])->all(),
-                    ['sel' => ['Jumlah', '', '', '', '', Fungsi::rp($daftarCicilan->sum('pokok')), Fungsi::rp($daftarCicilan->sum('jasa')), Fungsi::rp($daftarCicilan->sum('lebih')), Fungsi::rp($daftarCicilan->sum('jumlah')), ''], 'gaya' => 'total'],
+                    ...$daftarCicilan->map(fn ($c) => [$c['tanggal']->format('d/m/Y'), (string) $c['no_bukti'], (string) $c['no_kontrak'], (string) $c['nama'],
+                        Fungsi::rp($c['pokok']), Fungsi::rp($c['jasa']), Fungsi::rp($c['pokok'] + $c['jasa']), Fungsi::rp($c['lebih']), $c['korek'], $c['ket'], (string) $c['dicatat'], Fungsi::waktuEntry($c['waktu'])])->all(),
+                    ['sel' => ['Jumlah', '', '', '', Fungsi::rp($daftarCicilan->sum('pokok')), Fungsi::rp($daftarCicilan->sum('jasa')), Fungsi::rp($daftarCicilan->sum('pokok') + $daftarCicilan->sum('jasa')), Fungsi::rp($daftarCicilan->sum('lebih')), '', '', '', ''], 'gaya' => 'total'],
                 ],
             ]]);
         }
@@ -49,6 +50,7 @@ class CicilanController extends Controller
             'sampai' => $sampai,
             'cari' => $data['cari'] ?? null,
             'pilihanKontrak' => Mitra::query()->status('Aktif')->orderBy('nokontrak')->get(['id', 'nokontrak', 'nama_peminjam', 'lokasiUsaha', 'cicilanperbln']),
+            'pilihanRekening' => collect(Akun::REKENING)->map(fn ($nama, $kode) => $kode.' '.$nama)->all(),
             'pilihKontrak' => $request->string('kontrak')->toString() ?: null,
         ]);
     }
@@ -73,20 +75,13 @@ class CicilanController extends Controller
         abort_unless($jurnal->bolehDiubah(), 404, 'Cicilan dari data lama tidak bisa diubah.');
         $data = $this->validasi($request, baru: false);
 
-        if (! empty($data['referensi']) && Jurnal::query()->where('referensi', 'mutasi:'.$data['referensi'])->whereKeyNot($jurnal->id_opex)->exists()) {
-            return back()->withInput()->withErrors(['referensi' => 'Nomor referensi/mutasi bank ini sudah pernah dicatat pada cicilan lain.']);
-        }
         [$jumlah, $bagianManual, $galat] = $this->jumlahDanBagian($request, $data);
         if ($galat) {
             return back()->withInput()->withErrors($galat);
         }
 
-        // Nomor referensi: pakai nomor mutasi baru bila diisi; bila dikosongkan, referensi lama (form/konfirmasi) tetap
-        $referensi = ! empty($data['referensi']) ? 'mutasi:'.$data['referensi']
-            : (str_starts_with((string) $jurnal->referensi, 'mutasi:') ? 'ubah:'.$jurnal->id_opex : $jurnal->referensi);
-
         $kontrak = Mitra::nomorAtauGagal($data['no_kontrak']);
-        $jurnal = Fungsi::ubahCicilan($jurnal, $kontrak, $data['tanggal'], $jumlah, $data['keterangan'] ?? null, $referensi, $bagianManual);
+        $jurnal = Fungsi::ubahCicilan($jurnal, $kontrak, $data['tanggal'], $jumlah, $data['keterangan'] ?? null, $jurnal->referensi, $bagianManual, $data['kode_rekening']);
 
         return redirect()->route('cicilan', ['dari' => min($data['tanggal'], now()->startOfMonth()->toDateString())])
             ->with('sukses', "Cicilan {$jurnal->nobukti} ({$kontrak->no_kontrak} a.n. {$kontrak->nama_peminjam}) diperbarui menjadi ".Fungsi::rupiah($jumlah).'. Jurnal, kartu piutang, dan laporan ikut diperbarui.');
@@ -98,13 +93,13 @@ class CicilanController extends Controller
             'no_kontrak' => ['required', Mitra::harusAda()],
             'tanggal' => ['required', 'date', 'before_or_equal:today', Mitra::setelahPkbl()],
             'jumlah' => ['required', 'string', 'max:30'],
-            'referensi' => ['nullable', 'string', 'max:60'],
+            'kode_rekening' => ['required', Rule::in(array_keys(Akun::REKENING))],
             'keterangan' => ['nullable', 'string', 'max:255'],
             'token' => [$baru ? 'required' : 'nullable', 'uuid'],
             'manual' => ['nullable', 'boolean'],
             'pokok' => ['nullable', 'required_if:manual,1', 'string', 'max:30'],
             'jasa' => ['nullable', 'required_if:manual,1', 'string', 'max:30'],
-        ], ['referensi.max' => 'Nomor referensi terlalu panjang.']);
+        ], ['kode_rekening.required' => 'Kode Rekening wajib dipilih.', 'kode_rekening.in' => 'Kode Rekening hanya boleh Kas, BRI, atau Mandiri.']);
     }
 
     /** @return array{0:int, 1:?array, 2:?array} jumlah (sen), pembagian manual, kesalahan */
@@ -159,6 +154,7 @@ class CicilanController extends Controller
         }
 
         return response()->json([
+            'no_bukti' => Fungsi::nomorBukti('Angsuran', $data['tanggal']),
             'nama' => $kontrak->nama_peminjam,
             'wilayah' => $kontrak->kabupaten.', '.$kontrak->provinsi,
             'disalurkan' => $posisi['disalurkan'],
@@ -176,10 +172,6 @@ class CicilanController extends Controller
     {
         $data = $this->validasi($request, baru: true);
 
-        if (! empty($data['referensi']) && Jurnal::query()->where('referensi', 'mutasi:'.$data['referensi'])->exists()) {
-            return back()->withInput()->withErrors(['referensi' => 'Nomor referensi/mutasi bank ini sudah pernah dicatat.']);
-        }
-
         $kontrak = Mitra::nomorAtauGagal($data['no_kontrak']);
         [$jumlah, $bagianManual, $galat] = $this->jumlahDanBagian($request, $data);
         if ($galat) {
@@ -190,9 +182,9 @@ class CicilanController extends Controller
             $kontrak,
             $data['tanggal'],
             $jumlah,
-            config('tjsl.bank_utama'), // selalu diterima di rekening BRI perusahaan
+            $data['kode_rekening'],
             $data['keterangan'] ?? null,
-            ! empty($data['referensi']) ? 'mutasi:'.$data['referensi'] : 'form:'.$data['token'],
+            'form:'.$data['token'], // mencegah tersimpan dua kali
             $request->user(),
             $bagianManual,
         );

@@ -1,7 +1,14 @@
 @props(['data', 'sampai'])
 @php use App\Support\Fungsi as F; $kolom = ['pinjaman_pokok', 'pinjaman_jasa', 'pinjaman_jumlah', 'angsuran_pokok', 'angsuran_jasa', 'angsuran_jumlah', 'saldo_pokok', 'saldo_jasa', 'saldo_jumlah']; $no = 0; @endphp
-<p class="mb-2 text-center text-sm font-bold">Tingkat Pengembalian Pinjaman Mitra Binaan · Per {{ F::tanggal($sampai, 'd/m/Y') }}</p>
-<div class="overflow-x-auto">
+<style>
+    @media print {
+        @page { size: landscape; margin: 10mm; }
+        .lap-lebar { overflow: visible !important; }
+        .lap-lebar table { width: 100%; font-size: 8.5px; } .lap-lebar th, .lap-lebar td { padding: 3px 4px !important; font-size: 8.5px !important; } .lap-lebar td p { font-size: 7.5px; }
+        .lap-lebar thead { display: table-header-group; } .lap-lebar tfoot { display: table-row-group; } .lap-lebar tr { break-inside: avoid; }
+    }
+</style>
+<div class="lap-lebar overflow-x-auto">
     <table class="tabel tabel-rapat tabel-laporan">
         <thead>
             <tr><th rowspan="2">No</th><th rowspan="2">NK</th><th rowspan="2">Nama</th><th rowspan="2">Lokasi</th><th rowspan="2">Thn</th><th rowspan="2">M_Cicil</th>

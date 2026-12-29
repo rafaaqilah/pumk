@@ -47,6 +47,10 @@ class ArsipLaporanController extends Controller
             return null;
         }
         $tersedia = DataPkbl::periodeTersedia($jenis);
+        // Neraca Saldo: bulan yang tidak seimbang di data PKBL dihitung sistem dari jurnal. Data lamanya tetap bisa dilihat di "Data lama PKBL".
+        if ($jenis === 'neraca-saldo') {
+            return $periode !== null && in_array($periode[1], $tersedia[$periode[0]] ?? [], true) && DataPkbl::neracaSaldo(...$periode)['seimbang'] ? $periode : null;
+        }
         if ($periode === null) {
             // Menu baru dibuka: bulan terakhir di PKBL, kecuali sudah ada inputan baru di aplikasi
             if (! $tersedia || Fungsi::tanggalData()->toDateString() > \App\Models\Mitra::AKHIR_PKBL) {
@@ -94,7 +98,7 @@ class ArsipLaporanController extends Controller
         $adaData = ! $perBulan || in_array($bulan, $tersedia[$tahun] ?? [], true);
         $sampai = Carbon::create($tahun, $bulan, 1)->endOfMonth()->toDateString();
 
-        $isi = ['baris' => [], 'kolom' => [], 'kinerja' => null, 'piutang' => null];
+        $isi = ['baris' => [], 'kolom' => [], 'kinerja' => null, 'piutang' => null, 'neraca' => null];
         if ($adaData) {
             $isi = array_merge($isi, $this->isi($jenis, $tahun, $bulan, $sampai, $data));
         }
@@ -105,7 +109,7 @@ class ArsipLaporanController extends Controller
         };
 
         if ($request->query('unduh') === 'excel' && $adaData) {
-            return $this->excel(self::JENIS[$jenis], $judulPeriode, $isi);
+            return $isi['neraca'] ? NeracaSaldoController::excel($isi['neraca'], $sampai) : $this->excel($jenis, $judulPeriode, $sampai, $isi);
         }
 
         $rekap = null;
@@ -135,7 +139,7 @@ class ArsipLaporanController extends Controller
             'aktivitas' => ['baris' => DataPkbl::aktivitas($tahun, $bulan), 'kolom' => $tigaKolom],
             'arus-kas' => ['baris' => DataPkbl::arusKas($tahun, $bulan), 'kolom' => $tigaKolom],
             'calk' => ['baris' => DataPkbl::calk($tahun, $bulan), 'kolom' => ['Uraian', $kini, $lalu]],
-            'neraca-saldo' => ['baris' => DataPkbl::neracaSaldo($tahun, $bulan), 'kolom' => ['Akun', 'Saldo awal', 'Debet', 'Kredit', 'Saldo akhir']],
+            'neraca-saldo' => ['neraca' => DataPkbl::neracaSaldo($tahun, $bulan)],
             'aging' => ['baris' => DataPkbl::aging($tahun), 'kolom' => ['Bulan', 'Lancar', 'Kurang Lancar', 'Diragukan', 'Macet', 'Jumlah']],
             'proposal' => ['baris' => DataPkbl::rekapProposal(), 'kolom' => ['Lokasi', 'Proposal baru', 'Proposal lanjutan', 'Survei', 'Monitoring', 'Penagihan']],
             'kinerja' => ['kinerja' => DataPkbl::kinerja($tahun, $bulan)],
@@ -146,8 +150,9 @@ class ArsipLaporanController extends Controller
         };
     }
 
-    private function excel(string $judul, string $periode, array $isi): \Symfony\Component\HttpFoundation\StreamedResponse
+    private function excel(string $jenis, string $periode, string $sampai, array $isi): \Symfony\Component\HttpFoundation\StreamedResponse
     {
+        $judul = self::JENIS[$jenis];
         $rp = fn ($v) => Fungsi::rp($v);
         if ($isi['piutang'] !== null) {
             $kolom = ['Kelompok', 'NK', 'Nama', 'Kabupaten/kota', 'Sektor', 'Status', 'Sisa pinjaman', 'Penyisihan'];
@@ -167,11 +172,13 @@ class ArsipLaporanController extends Controller
         } else {
             $kolom = $isi['kolom'];
             $gaya = ['judul' => 'kelompok', 'subjudul' => 'kelompok', 'jumlah' => 'jumlah', 'total' => 'total'];
-            $baris = array_map(fn ($b) => ['sel' => [$b['nama'], ...array_map($rp, $b['nilai'])], 'gaya' => $gaya[$b['gaya']] ?? null], $isi['baris']);
+            $baris = array_map(fn ($b) => ['sel' => [($b['no'] ? $b['no'].'  ' : '').$b['nama'], ...array_map($rp, $b['nilai'])], 'gaya' => $gaya[$b['gaya']] ?? null], $isi['baris']);
         }
 
         return Fungsi::excel('Data lama PKBL '.$judul.' '.$periode, [[
-            'nama' => 'Data lama PKBL', 'judul' => [mb_strtoupper($judul), 'Periode '.$periode.' (data lama PKBL)'], 'kolom' => $kolom, 'baris' => $baris,
+            'nama' => 'Data lama PKBL', 'kolom' => $kolom, 'baris' => $baris,
+            'judul' => in_array($jenis, ['posisi', 'aktivitas', 'arus-kas', 'calk'], true)
+                ? LaporanController::kepala($judul, $sampai) : [mb_strtoupper($judul), 'Periode '.$periode.' (data lama PKBL)'],
         ]]);
     }
 }

@@ -4,9 +4,13 @@
     $tahunOpsi = collect(range(now()->year, now()->year - 6))->mapWithKeys(fn ($t) => [$t => $t])->all();
 @endphp
 <x-layouts.app judul="Rekap Penerimaan" :subjudul="'Penerimaan angsuran Mitra Binaan · '.$judulPeriode">
+    <x-slot:aksi>
+            <x-tombol type="button" varian="sekunder" ikon="cetak" onclick="window.print()">Cetak</x-tombol>
+            <x-tombol :href="request()->fullUrlWithQuery(['unduh' => 'excel'])" varian="sukses" ikon="unduh">Unduh Excel</x-tombol>
+    </x-slot:aksi>
     {{-- Filter bulanan / tahunan --}}
     <x-kartu class="mb-6 print:hidden" rapat>
-        <form method="GET" class="flex flex-wrap items-end gap-3 px-6 py-4" x-data="{ mode: '{{ $mode }}' }">
+        <form method="GET" class="tj-filter" x-data="{ mode: '{{ $mode }}' }">
             <div>
                 <span class="mb-1.5 block text-sm font-medium text-slate-700">Rekap</span>
                 <div class="inline-flex min-h-11 rounded-xl bg-slate-100 p-1 ring-1 ring-slate-200" role="radiogroup">
@@ -26,8 +30,6 @@
             </div>
             <x-field name="tahun" label="Tahun" jenis="select" :kosong="false" :value="$tahun" :opsi="$tahunOpsi" class="w-32" />
             <x-tombol type="submit" ikon="cari">Tampilkan</x-tombol>
-            <x-tombol type="button" varian="sekunder" ikon="cetak" onclick="window.print()">Cetak</x-tombol>
-            <x-tombol :href="request()->fullUrlWithQuery(['unduh' => 'excel'])" varian="sukses" ikon="unduh">Unduh Excel</x-tombol>
         </form>
     </x-kartu>
 
@@ -88,7 +90,7 @@
                                 <td class="angka font-semibold text-slate-900">{{ Fungsi::angka($t['jumlah']) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="9" class="py-10 text-center text-slate-500">Belum ada penerimaan pada {{ $judulPeriode }}.</td></tr>
+                            <tr><td colspan="9" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Belum ada penerimaan pada {{ $judulPeriode }}.</x-kosong></td></tr>
                         @endforelse
                     </tbody>
                     @if ($transaksi->isNotEmpty())

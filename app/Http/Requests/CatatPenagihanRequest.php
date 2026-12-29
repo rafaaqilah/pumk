@@ -19,7 +19,7 @@ class CatatPenagihanRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return true; // hak akses sudah dibatasi middleware route (Staf Operasional)
+        return true; // hak akses sudah dibatasi middleware route (Unit TJSL)
     }
 
     /** @return array<string, mixed> */

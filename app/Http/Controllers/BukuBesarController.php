@@ -33,16 +33,19 @@ class BukuBesarController extends Controller
 
         if ($akun && $request->query('unduh') === 'excel') {
             $buku = Fungsi::bukuBesar($akun, $dari, $sampai);
+            $tgl = fn ($t) => \Illuminate\Support\Carbon::parse($t)->format('d/m/Y');
+            $kosong = count($buku['baris']) + 9;
 
             return Fungsi::excel("Buku Besar {$akun->korek} {$dari} sd {$sampai}", [[
-                'nama' => 'Buku Besar', 'judul' => ['BUKU BESAR', "{$akun->korek} · {$akun->nama}", Fungsi::tanggal($dari, 'd F Y').' s.d. '.Fungsi::tanggal($sampai, 'd F Y')],
-                'kolom' => ['Tanggal', 'No bukti', 'Jenis', 'NK', 'Keterangan', 'Debet', 'Kredit', 'Saldo'],
+                'nama' => 'Buku Besar', 'judul' => ['PROGRAM KEMITRAAN DAN BINA LINGKUNGAN', 'MUTASI TRANSAKSI KEUANGAN', 'KODE REKENING : '.Fungsi::korek($akun->korek), 'POS REKENING : '.$akun->nama_asli,
+                    'Transaksi Tgl '.$tgl($dari).' s/d '.$tgl($sampai)],
+                'kolom' => ['NO', 'TANGGAL', 'NO.BUKTI', 'URAIAN', 'DEBET', 'KREDIT', 'SALDO'], 'lebar' => [7, 13, 34, 62, 20, 20, 22],
                 'baris' => [
-                    ['sel' => ['Saldo awal', '', '', '', '', null, null, Fungsi::rp($buku['saldo_awal'])], 'gaya' => 'jumlah'],
-                    ...array_map(fn ($b) => [\Illuminate\Support\Carbon::parse($b['tanggal'])->format('d/m/Y'), $b['nobukti'], $b['jenis'], str_replace('/', '-', (string) $b['nokontrak']), $b['keterangan'],
-                        Fungsi::rp($b['debet_sen']), Fungsi::rp($b['kredit_sen']), Fungsi::rp($b['saldo'])], $buku['baris']),
-                    ['sel' => ['Jumlah / saldo akhir', '', '', '', '', Fungsi::rp($buku['total_debet']), Fungsi::rp($buku['total_kredit']), Fungsi::rp($buku['saldo_akhir'])], 'gaya' => 'total'],
+                    ['sel' => ['', '', '', 'Saldo Awal Tanggal : '.$tgl($dari), null, null, Fungsi::rp($buku['saldo_awal'])], 'gaya' => 'jumlah'],
+                    ...array_map(fn ($b, $i) => [$i + 1, $tgl($b['tanggal']), $b['nobukti'], $b['keterangan'], Fungsi::rp($b['debet_sen']), Fungsi::rp($b['kredit_sen']), Fungsi::rp($b['saldo'])], $buku['baris'], array_keys($buku['baris'])),
+                    ['sel' => ['', '', '', 'Jumlah', Fungsi::rp($buku['total_debet']), Fungsi::rp($buku['total_kredit']), Fungsi::rp($buku['saldo_akhir'])], 'gaya' => 'total'],
                 ],
+                'format' => ["E1:G{$kosong}" => '#,##0.00'],
             ]]);
         }
 

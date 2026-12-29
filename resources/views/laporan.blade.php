@@ -7,9 +7,13 @@
 <x-layouts.app :judul="$judul" :subjudul="'Periode '.$judulPeriode.' · dihitung langsung dari jurnal'">
     <x-sumber-laporan sumber="sistem" :rute="$rute" :sistem="['periode' => $periode, 'tahun' => $tahun, 'nomor' => $nomor]"
                       :lama="$tahun >= 2022 && $tahun <= 2024 ? ['tahun' => $tahun, 'bulan' => (int) substr($sampai, 5, 2)] : []" />
+    <x-slot:aksi>
+            <x-tombol type="button" varian="sekunder" ikon="cetak" onclick="window.print()">Cetak / simpan PDF</x-tombol>
+            <x-tombol :href="request()->fullUrlWithQuery(['unduh' => 'excel'])" varian="sukses" ikon="unduh">Unduh Excel</x-tombol>
+    </x-slot:aksi>
     {{-- Pilihan periode --}}
     <x-kartu class="mb-6 print:hidden" rapat>
-        <form method="GET" action="{{ route($rute) }}" data-tanpa-otomatis class="flex flex-wrap items-end gap-3 px-6 py-4" x-data="{ periode: '{{ $periode }}' }">
+        <form method="GET" action="{{ route($rute) }}" data-tanpa-otomatis class="tj-filter" x-data="{ periode: '{{ $periode }}' }">
             @if (request('sumber') === 'sistem')<input type="hidden" name="sumber" value="sistem">@endif
             <div>
                 <span class="mb-1.5 block text-sm font-medium text-slate-700">Periode laporan</span>
@@ -40,8 +44,6 @@
                 <x-field name="sektor" label="Sektor" jenis="select" kosong="Semua" :value="$filter['sektor'] ?? null" :opsi="array_combine(config('tjsl.sektor'), config('tjsl.sektor'))" class="w-36" />
             @endif
             <x-tombol type="submit" ikon="cari">Tampilkan</x-tombol>
-            <x-tombol type="button" varian="sekunder" ikon="cetak" onclick="window.print()">Cetak / simpan PDF</x-tombol>
-            <x-tombol :href="request()->fullUrlWithQuery(['unduh' => 'excel'])" varian="sukses" ikon="unduh">Unduh Excel</x-tombol>
         </form>
         <div class="flex flex-wrap gap-2 border-t border-slate-100 px-6 py-3 text-xs">
             @foreach (\App\Http\Controllers\LaporanController::JENIS as $kunci => $nama)
@@ -53,19 +55,22 @@
 
     <div class="space-y-6 print:space-y-0">
         @if ($catatan ?? null)
-            <p class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">{{ $catatan }}</p>
+            <p class="print:hidden rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">{{ $catatan }}</p>
         @endif
         @isset($tabel)
-            <section class="halaman-laporan"><x-laporan.kepala :judul="$judul" :sampai="$sampai" /><x-laporan.tabel :baris="$tabel['baris']" :kolom="$tabel['kolom']" /></section>
+            <section class="halaman-laporan" style="break-before: auto"><x-laporan.kepala :judul="$judul" :sampai="$sampai" /><x-laporan.tabel :baris="$tabel['baris']" :kolom="$tabel['kolom']" :bulat="$jenis !== 'calk'" />
+                {{-- Saat dicetak, catatan pindah ke bawah tabel supaya header tetap paling atas --}}
+                @if ($catatan ?? null)<style>.catatan-cetak { display: none; } @media print { .catatan-cetak { display: block; margin-top: 10px; font-size: 10px; } }</style><p class="catatan-cetak">{{ $catatan }}</p>@endif
+            </section>
         @endisset
         @isset($kinerja)
-            <section class="halaman-laporan"><x-laporan.kepala judul="Kinerja" :sampai="$sampai" /><x-laporan.kinerja :data="$kinerja" /></section>
+            <section class="halaman-laporan" style="break-before: auto"><x-laporan.kepala judul="Kinerja" :sampai="$sampai" /><x-laporan.kinerja :data="$kinerja" /></section>
         @endisset
         @isset($kolektibilitas)
             @if ($sampai > \App\Models\Mitra::AKHIR_PKBL)
                 <p class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">Data lama PKBL berhenti di 30 Juni 2024. Untuk kontrak lama, angka di bawah masih kondisi tanggal itu dan belum termasuk cicilan setelahnya yang belum dimasukkan.</p>
             @endif
-            <section class="halaman-laporan"><x-laporan.kolektibilitas :data="$kolektibilitas" :sampai="$sampai" /></section>
+            <section class="halaman-laporan" style="break-before: auto"><x-laporan.kepala judul="Tingkat Pengembalian Pinjaman Mitra Binaan" :sampai="$sampai" /><x-laporan.kolektibilitas :data="$kolektibilitas" :sampai="$sampai" /></section>
         @endisset
         <p class="text-xs text-slate-500 print:hidden">Gunakan tombol Cetak lalu pilih "Simpan sebagai PDF" untuk membuat berkas PDF.</p>
     </div>

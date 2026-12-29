@@ -1,17 +1,17 @@
 @php
     use App\Support\Fungsi;
-    $ops = auth()->user()->punyaPeran('Staf Operasional');
+    $ops = auth()->user()->punyaPeran('Unit TJSL');
     $lain = $k->daftarJaminan->where('id', '!=', $j->id);
 @endphp
 <x-layouts.app :judul="'Jaminan '.$j->jenis" :subjudul="$k->no_kontrak.' · '.$k->nama_peminjam">
-    <div class="mb-6 flex flex-wrap items-center gap-3">
-        <x-tombol :href="route('jaminan')" varian="sekunder" ikon="kembali">Kembali ke daftar jaminan</x-tombol>
+    <x-slot:aksi>
+        <x-tombol :href="route('jaminan')" varian="sekunder" ikon="kembali">Kembali</x-tombol>
         @if ($ops)
             <x-tombol :href="route('jaminan.edit', $j)" varian="sekunder">Ubah jaminan</x-tombol>
             <x-tombol :href="route('jaminan.tambah', ['kontrak' => $k->no_kontrak])" varian="sekunder" ikon="tambah">Jaminan lain</x-tombol>
         @endif
         <x-tombol :href="route('kontrak.lihat', $k)" varian="sekunder">Lihat kontrak</x-tombol>
-    </div>
+    </x-slot:aksi>
 
     <div class="grid gap-6 xl:grid-cols-2">
         <x-kartu judul="Data jaminan">

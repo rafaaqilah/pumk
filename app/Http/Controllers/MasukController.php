@@ -90,14 +90,15 @@ class MasukController extends Controller
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
-        $kunci = 'mitra|'.Str::lower($data['no_kontrak']).'|'.$request->ip();
+        $nomor = self::nomorKontrak($data['no_kontrak']);
+        $kunci = 'mitra|'.Str::lower($nomor).'|'.$request->ip();
         if (RateLimiter::tooManyAttempts($kunci, 5)) {
             throw ValidationException::withMessages([
                 'no_kontrak' => 'Terlalu banyak percobaan. Coba lagi dalam '.RateLimiter::availableIn($kunci).' detik.',
             ]);
         }
 
-        $pengguna = User::query()->where('username', trim($data['no_kontrak']))->first();
+        $pengguna = User::query()->where('username', $nomor)->first();
         if (! $pengguna || ! Hash::check($data['password'], $pengguna->password)) {
             RateLimiter::hit($kunci, 60);
             throw ValidationException::withMessages(['password' => 'Nomor kontrak atau kata sandi salah.']);
@@ -114,6 +115,12 @@ class MasukController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route('portal.index');
+    }
+
+    /** Nomor kontrak boleh ditulis 5089, PK5089, pk 5089, atau PK-5089; username akun = angkanya saja. */
+    private static function nomorKontrak(string $isi): string
+    {
+        return preg_match('/^\s*PK[\s.\-]*(\d+)\s*$/i', $isi, $cocok) ? $cocok[1] : str_replace('/', '-', trim($isi));
     }
 
     /** Lupa kata sandi: tidak ada reset otomatis, mitra diarahkan menghubungi Unit TJSL. */

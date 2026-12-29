@@ -200,7 +200,8 @@
         let tampil = [];
         let aktif = -1;
 
-        const opsiSemua = () => Array.from(sel.options).map((o) => ({
+        // Opsi yang disembunyikan (atribut hidden) tidak ikut tampil
+        const opsiSemua = () => Array.from(sel.options).filter((o) => !o.hidden).map((o) => ({
             o, nilai: o.value, teks: o.textContent.trim(), grup: o.parentElement?.tagName === 'OPTGROUP' ? o.parentElement.label : '',
             cari: normal(o.textContent + ' ' + (o.dataset.kata || '') + ' ' + (o.parentElement?.label || '')),
         }));
@@ -265,6 +266,7 @@
             kotak.value = '';
             aktif = -1;
             gambar();
+            daftar.scrollTop = 0;
             const iDipilih = tampil.findIndex((x) => x.nilai === sel.value && x.nilai !== '');
             if (iDipilih >= 0) geserAktif(iDipilih);
             setTimeout(() => kotak.focus(), 0);

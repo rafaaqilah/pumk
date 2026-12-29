@@ -17,7 +17,6 @@ use App\Http\Controllers\MitraBinaanController;
 use App\Http\Controllers\NeracaSaldoController;
 use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\PenyaluranController;
-use App\Http\Controllers\PenyisihanController;
 use App\Http\Controllers\PortalMitraController;
 use App\Http\Controllers\ProposalController;
 use App\Http\Controllers\RekapPenerimaanController;
@@ -27,11 +26,10 @@ use App\Http\Controllers\VerifikasiController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
-$ops = User::OPERASIONAL;
-$akt = User::AKUNTANSI;
-$mgr = User::MANAGER;
+$unit = User::UNIT;
+$mgr = implode(',', User::PIMPINAN); // Manager dan VP: hanya melihat
 $adm = User::ADMIN;
-$internal = "akses:{$ops},{$akt},{$mgr},{$adm}";
+$internal = "akses:{$unit},{$mgr},{$adm}";
 
 // Masuk, keluar, ganti kata sandi
 Route::get('/', [MasukController::class, 'beranda'])->name('beranda');
@@ -69,17 +67,18 @@ Route::middleware($internal)->group(function () {
     Route::get('/badge', [DashboardController::class, 'badge'])->name('badge');
 });
 
-// Dashboard: semua petugas (Manager mendapat dashboard ringkasan khusus)
+// Dashboard: semua petugas (Manager dan VP mendapat dashboard ringkasan khusus)
 Route::get('/dashboard', [DashboardController::class, 'index'])->middleware($internal)->name('dashboard');
+Route::get('/perlu-ditagih', [DashboardController::class, 'perluDitagih'])->middleware("akses:{$unit},{$mgr}")->name('perlu-ditagih');
 
-// Kritik & saran, akun mitra: Staf Operasional, Staf Akuntansi, Admin
-Route::middleware("akses:{$ops},{$akt},{$adm}")->group(function () {
+// Kritik & saran, akun mitra: Unit TJSL, Admin
+Route::middleware("akses:{$unit},{$adm}")->group(function () {
     Route::get('/kritik-saran', [KritikSaranController::class, 'index'])->name('kritik-saran');
     Route::get('/akun-mitra', [AkunMitraController::class, 'index'])->name('akun-mitra');
 });
 
-// Laporan (hanya lihat): Staf Operasional, Staf Akuntansi, Manager
-Route::middleware("akses:{$ops},{$akt},{$mgr}")->group(function () {
+// Laporan (hanya lihat): Unit TJSL, Manager, VP
+Route::middleware("akses:{$unit},{$mgr}")->group(function () {
     Route::get('/jurnal', [JurnalController::class, 'index'])->name('jurnal');
     Route::get('/kartu-piutang', [KartuPiutangController::class, 'index'])->name('kartu-piutang');
     Route::get('/tagihan/bukti/{bukti}', [TagihanController::class, 'lihatBukti'])->whereNumber('bukti')->name('tagihan.bukti.lihat');
@@ -99,8 +98,8 @@ Route::middleware("akses:{$ops},{$akt},{$mgr}")->group(function () {
     });
 });
 
-// Lihat data master dan transaksi: Staf Operasional, Staf Akuntansi
-Route::middleware("akses:{$ops},{$akt}")->group(function () {
+// Lihat data master dan transaksi: Unit TJSL
+Route::middleware("akses:{$unit}")->group(function () {
     Route::get('/mitra-binaan', [MitraBinaanController::class, 'index'])->name('mitra');
     Route::get('/mitra-binaan/{kontrak}/lihat', [MitraBinaanController::class, 'lihat'])->name('mitra.lihat');
     Route::get('/proposal', [ProposalController::class, 'index'])->name('proposal');
@@ -121,13 +120,11 @@ Route::middleware("akses:{$ops},{$akt}")->group(function () {
     Route::get('/kolektibilitas', [KolektibilitasController::class, 'index'])->name('kolektibilitas');
     Route::get('/kolektibilitas/{kontrak}', [KolektibilitasController::class, 'lihat'])->name('kolektibilitas.lihat');
     Route::get('/tagihan', [TagihanController::class, 'index'])->name('tagihan');
-    Route::get('/penyisihan', [PenyisihanController::class, 'index'])->name('penyisihan');
-    Route::get('/penyisihan/kertas-kerja', [PenyisihanController::class, 'kertasKerja'])->name('penyisihan.kertas-kerja');
     Route::get('/tagihan/{surat}/cetak', [TagihanController::class, 'cetak'])->name('tagihan.cetak');
 });
 
-// Entry oleh Staf Operasional
-Route::middleware("akses:{$ops}")->group(function () {
+// Entry oleh Unit TJSL
+Route::middleware("akses:{$unit}")->group(function () {
     Route::get('/mitra-binaan/tambah', [MitraBinaanController::class, 'tambah'])->name('mitra.tambah');
     Route::get('/mitra-binaan/{kontrak}/ubah', [MitraBinaanController::class, 'ubahForm'])->name('mitra.edit');
     Route::get('/proposal/tambah', [ProposalController::class, 'tambah'])->name('proposal.tambah');
@@ -159,8 +156,8 @@ Route::middleware("akses:{$ops}")->group(function () {
     Route::post('/tagihan/surat', [TagihanController::class, 'terbitkan'])->name('tagihan.surat');
 });
 
-// Akun login Mitra Binaan: Staf Operasional dan Admin
-Route::middleware("akses:{$ops},{$adm}")->group(function () {
+// Akun login Mitra Binaan: Unit TJSL dan Admin
+Route::middleware("akses:{$unit},{$adm}")->group(function () {
     Route::post('/akun-mitra/semua', [AkunMitraController::class, 'buatSemua'])->name('akun-mitra.semua');
     Route::post('/akun-mitra/{kontrak}', [AkunMitraController::class, 'buat'])->name('akun-mitra.buat');
     Route::put('/akun-mitra/{pengguna}/reset', [AkunMitraController::class, 'reset'])->name('akun-mitra.reset');
@@ -168,12 +165,11 @@ Route::middleware("akses:{$ops},{$adm}")->group(function () {
 });
 
 
-// Entry cicilan, penyaluran, dan jurnal (input sendiri + generate): Staf Operasional dan Staf Akuntansi
-Route::middleware("akses:{$ops},{$akt}")->group(function () {
+// Entry cicilan, penyaluran, dan jurnal (input sendiri + generate): Unit TJSL
+Route::middleware("akses:{$unit}")->group(function () {
     Route::get('/cicilan/tambah', [CicilanController::class, 'tambah'])->name('cicilan.tambah');
-    Route::get('/penyisihan/tambah', [PenyisihanController::class, 'tambah'])->name('penyisihan.tambah');
-    Route::post('/penyisihan', [PenyisihanController::class, 'simpan'])->name('penyisihan.simpan');
     Route::get('/penyaluran/tambah', [PenyaluranController::class, 'tambah'])->name('penyaluran.tambah');
+    Route::get('/jurnal/nomor', [JurnalController::class, 'nomor'])->name('jurnal.nomor');
     Route::get('/jurnal/tambah', [JurnalController::class, 'tambah'])->name('jurnal.tambah');
     Route::get('/akun/tambah', [AkunController::class, 'tambah'])->name('akun.tambah');
     Route::get('/akun/{akun}/ubah', [AkunController::class, 'ubahForm'])->name('akun.edit');
@@ -183,10 +179,6 @@ Route::middleware("akses:{$ops},{$akt}")->group(function () {
     Route::post('/penyaluran', [PenyaluranController::class, 'simpan'])->name('penyaluran.simpan');
     Route::post('/jurnal', [JurnalController::class, 'simpan'])->name('jurnal.simpan');
     Route::post('/akun', [AkunController::class, 'simpan'])->name('akun.simpan');
-});
-
-// Daftar akun: Staf Akuntansi
-Route::middleware("akses:{$akt}")->group(function () {
 });
 
 // Pengguna Tim TJSL: Admin

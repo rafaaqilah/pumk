@@ -14,17 +14,15 @@
     $telatTerlama = $jadwalBayar->max('telat_hari') ?? 0;
 @endphp
 <x-layouts.app :judul="'Kolektibilitas '.$k->no_kontrak" :subjudul="$k->nama_peminjam.' · posisi per '.Fungsi::tanggal($tanggal, 'd F Y')">
-    <div class="mb-6 flex flex-wrap items-end justify-between gap-3 print:hidden">
-        <div class="flex flex-wrap gap-3">
+    <x-slot:aksi>
             <x-tombol :href="route('kolektibilitas', ['tanggal' => $tanggal])" varian="sekunder" ikon="kembali">Kembali</x-tombol>
             <x-tombol :href="route('mitra.lihat', $k)" varian="sekunder">Data mitra</x-tombol>
             <x-tombol :href="route('kartu-piutang', ['kontrak' => $k->no_kontrak, 'tanggal' => $tanggal])" varian="sekunder">Kartu piutang</x-tombol>
-        </div>
-        <form method="GET" class="rp-filter">
+    </x-slot:aksi>
+        <form method="GET" class="tj-kartu tj-filter mb-6 print:hidden">
             <x-field name="tanggal" label="Posisi per tanggal" jenis="date" :value="$tanggal" />
             <x-tombol-filter />
         </form>
-    </div>
 
     {{-- Ringkasan posisi --}}
     <section class="mb-6 overflow-hidden rounded-2xl bg-white" style="box-shadow: inset 0 0 0 1px #E2E8F0">
@@ -140,7 +138,7 @@
                             <td class="angka">{{ Fungsi::angka($r['saldo_pokok']) }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="py-10 text-center text-slate-500">Belum ada pembayaran cicilan yang tercatat.</td></tr>
+                        <tr><td colspan="7" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Belum ada pembayaran cicilan yang tercatat.</x-kosong></td></tr>
                     @endforelse
                 </tbody>
                 @if ($pembayaran->isNotEmpty())

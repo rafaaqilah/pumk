@@ -1,6 +1,6 @@
 @php
     use App\Support\Fungsi;
-    $ops = auth()->user()->punyaPeran('Staf Operasional');
+    $ops = auth()->user()->punyaPeran('Unit TJSL');
     $warna = ['menunggu' => ['#FFF7E6', '#B45309', '#FDE7B0'], 'diterima' => ['#E8F8EF', '#047857', '#BBE9CF'], 'ditolak' => ['#FDECEE', '#BE123C', '#F8C9D0']];
     [$latar, $teks, $garis] = $warna[$kelompok] ?? $warna['menunggu'];
     $sv = $p->survei->first();
@@ -14,7 +14,7 @@
     ];
 @endphp
 <x-layouts.app :judul="'Proposal '.$p->nomor" :subjudul="$p->nama.($p->nama_usaha ? ' · '.$p->nama_usaha : '')">
-    <div class="mb-6 flex flex-wrap items-center gap-3">
+    <x-slot:aksi>
         <x-tombol :href="url()->previous() !== url()->current() ? url()->previous() : route('proposal')" varian="sekunder" ikon="kembali">Kembali</x-tombol>
         @if ($ops)
             <x-tombol :href="route('proposal.edit', $p)" varian="sekunder">Ubah proposal</x-tombol>
@@ -30,7 +30,7 @@
             @endif
         @endif
         @if ($k)<x-tombol :href="route('kontrak.lihat', $k)" varian="sekunder">Lihat kontrak {{ $k->no_kontrak }}</x-tombol>@endif
-    </div>
+    </x-slot:aksi>
 
     {{-- Alur --}}
     <div class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

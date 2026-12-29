@@ -1,10 +1,10 @@
-@php use App\Support\Fungsi; $boleh = auth()->user()->punyaPeran('Staf Operasional', 'Staf Akuntansi'); @endphp
-<x-layouts.app judul="Penyaluran Dana" subjudul="Dicatat setelah dana ditransfer ke Mitra Binaan melalui BRI · setiap data otomatis dibuatkan jurnal penyaluran">
+@php use App\Support\Fungsi; $boleh = auth()->user()->punyaPeran('Unit TJSL'); @endphp
+<x-layouts.app judul="Penyaluran Dana" subjudul="Dicatat setelah dana ditransfer lewat BRI, jurnalnya dibuat otomatis">
     @if (($halaman ?? 'daftar') === 'form')
-        <div class="mb-6"><x-tombol :href="route('penyaluran')" varian="sekunder" ikon="kembali">Kembali ke data penyaluran</x-tombol></div>
+        <x-slot:aksi><x-tombol :href="route('penyaluran')" varian="sekunder" ikon="kembali">Kembali ke data penyaluran</x-tombol></x-slot:aksi>
         <x-kartu judul="Entry penyaluran" class="mb-6">
             @if ($belumDisalurkan->isEmpty())
-                <p class="text-sm text-slate-500">Semua kontrak aktif sudah tercatat penyalurannya. Kontrak baru dibuat di menu <a href="{{ route('kontrak') }}" class="tautan">Kontrak</a>.</p>
+                <x-kosong ikon="centang">Semua kontrak aktif sudah tercatat penyalurannya. Kontrak baru dibuat di menu Kontrak.<x-slot:aksi><x-tombol :href="route('kontrak')" varian="sekunder">Buka Kontrak</x-tombol></x-slot:aksi></x-kosong>
             @else
                 <form method="POST" action="{{ route('penyaluran.simpan') }}" enctype="multipart/form-data" data-judul="Simpan penyaluran?" data-konfirmasi="Penyaluran akan langsung dijurnal (Piutang Mitra Binaan / Bank). Satu kontrak hanya bisa disalurkan sekali." class="grid gap-4 md:grid-cols-2 xl:grid-cols-4"
                       x-data="{ kirim: false, kontrak: {{ Js::from(old('no_kontrak', $pilihKontrak)) }}, data: {{ Js::from($belumDisalurkan->mapWithKeys(fn ($k) => [$k->no_kontrak => ['nama' => $k->nama_peminjam, 'pinjaman' => Fungsi::rupiah($k->pinjpokok)]])) }} }"
@@ -53,18 +53,15 @@
             @endif
         </x-kartu>
     @else
-    @if ($boleh)
-        <div class="mb-6 flex flex-wrap items-center gap-3">
-            <x-tombol :href="route('penyaluran.tambah')" ikon="tambah">Entry penyaluran</x-tombol>
-        </div>
-    @endif
-
+    <x-slot:aksi>
+            <x-tombol :href="request()->fullUrlWithQuery(['unduh' => 'excel'])" varian="sukses" ikon="unduh">Unduh Excel</x-tombol>
+            @if ($boleh)<x-tombol :href="route('penyaluran.tambah')" ikon="tambah">Entry penyaluran</x-tombol>@endif
+    </x-slot:aksi>
     <x-kartu rapat :judul="'Data penyaluran '.$tahun">
-        <form method="GET" class="rp-filter border-b border-slate-100 px-6 py-4">
+        <form method="GET" class="tj-filter">
             <x-field name="tahun" label="Tahun" jenis="number" :value="$tahun" class="w-28" />
             <x-field name="cari" label="Kontrak / nama" :value="$cari" class="w-56" />
             <x-tombol-filter />
-            <x-tombol :href="request()->fullUrlWithQuery(['unduh' => 'excel'])" varian="sukses" ikon="unduh" class="ml-auto">Unduh Excel</x-tombol>
         </form>
         <div class="overflow-x-auto">
             <table class="tabel">
@@ -80,7 +77,7 @@
                             <td class="aksi"><a href="{{ route('penyaluran.lihat', $d) }}" class="tautan text-xs">Lihat</a></td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="py-8 text-center text-slate-500">Belum ada penyaluran pada tahun ini.</td></tr>
+                        <tr><td colspan="6" class="py-8 text-center text-slate-500"><x-kosong ikon="cari">Belum ada penyaluran pada tahun ini.</x-kosong></td></tr>
                     @endforelse
                 </tbody>
                 @if ($daftar->isNotEmpty())

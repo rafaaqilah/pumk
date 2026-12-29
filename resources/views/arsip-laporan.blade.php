@@ -15,12 +15,18 @@
     $pilih = fn (array $ubah) => route($rute, array_merge(['sumber' => 'pkbl', 'tahun' => $tahun, 'bulan' => $bulan], $jenis === 'piutang' ? ['kelompok' => $kelompok] : [], $ubah));
 @endphp
 <x-layouts.app :judul="$jenis === 'piutang' ? 'Piutang Bermasalah' : $judul" :subjudul="'Periode '.$judulPeriode.' · data lama PKBL, hanya untuk dilihat'">
+    <x-slot:aksi>
+            @if ($adaData)
+                <x-tombol type="button" varian="sekunder" ikon="cetak" onclick="window.print()">Cetak / simpan PDF</x-tombol>
+                <x-tombol :href="request()->fullUrlWithQuery(['sumber' => 'pkbl', 'periode' => null, 'tahun' => $tahun, 'bulan' => $bulan, 'unduh' => 'excel'])" varian="sukses" ikon="unduh">Unduh Excel</x-tombol>
+            @endif
+    </x-slot:aksi>
     @if ($jenis !== 'piutang')
         <x-sumber-laporan sumber="pkbl" :rute="$rute" :sistem="$jenis === 'neraca-saldo' ? ['periode' => sprintf('%d-%02d', $tahun, $bulan)] : ['periode' => 'bulan', 'tahun' => $tahun, 'nomor' => $bulan]"
                           :lama="['tahun' => $tahun, 'bulan' => $bulan]" />
     @endif
     <x-kartu class="mb-6 print:hidden" rapat>
-        <form method="GET" action="{{ route($rute) }}" data-tanpa-otomatis class="flex flex-wrap items-end gap-3 px-6 py-4">
+        <form method="GET" action="{{ route($rute) }}" data-tanpa-otomatis class="tj-filter">
             @if ($jenis === 'aging')<input type="hidden" name="sumber" value="pkbl">@endif
             @if ($jenis === 'aging')
                 <x-field name="tahun" label="Tahun" jenis="select" :value="$tahun" :opsi="[2021 => '2021', 2022 => '2022', 2023 => '2023', 2024 => '2024']" class="w-28" />
@@ -33,10 +39,6 @@
                 <x-field name="cari" label="Cari mitra" :value="$cari" class="w-48" />
             @endif
             @if ($jenis !== 'proposal')<x-tombol type="submit" ikon="cari">Tampilkan</x-tombol>@endif
-            @if ($adaData)
-                <x-tombol type="button" varian="sekunder" ikon="cetak" onclick="window.print()">Cetak / simpan PDF</x-tombol>
-                <x-tombol :href="request()->fullUrlWithQuery(['sumber' => 'pkbl', 'periode' => null, 'tahun' => $tahun, 'bulan' => $bulan, 'unduh' => 'excel'])" varian="sukses" ikon="unduh">Unduh Excel</x-tombol>
-            @endif
         </form>
     </x-kartu>
 
@@ -55,16 +57,21 @@
         </x-kartu>
     @else
         <section class="halaman-laporan">
-            @if ($perBulan)
+            @if ($neraca)
+                <div class="mb-4 print:hidden">
+                    <x-laporan.seimbang :data="$neraca" />
+                    @unless ($neraca['seimbang'])<p class="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">Data {{ $judulPeriode }} memang tidak seimbang di tabel PKBL dan ditampilkan apa adanya. Untuk laporan, pakai <a class="tautan" href="{{ route('neraca-saldo', ['periode' => sprintf('%d-%02d', $tahun, $bulan), 'sumber' => 'sistem']) }}">Hitungan sistem</a>.</p>@endunless
+                </div>
+                {{-- judulnya sudah ada di susunan Neraca Saldo --}}
+            @elseif ($perBulan)
                 <x-laporan.kepala :judul="$judul" :sampai="$sampai" />
             @else
-                <div class="mb-4 text-center">
-                    <p class="text-sm font-bold uppercase tracking-wide text-navy-800">Tanggung Jawab Sosial Lingkungan (TJSL)</p>
-                    <p class="mt-2 text-base font-bold uppercase text-slate-800">{{ $judul }}{{ $jenis === 'aging' ? ' '.$tahun : '' }}</p>
-                </div>
+                <x-laporan.kepala :judul="$judul.($jenis === 'aging' ? ' '.$tahun : '')" />
             @endif
 
-            @if ($kinerja)
+            @if ($neraca)
+                <x-laporan.neraca-saldo :data="$neraca" :sampai="$sampai" />
+            @elseif ($kinerja)
                 <x-laporan.kinerja :data="$kinerja" />
             @elseif ($piutang !== null)
                 <table class="tabel tabel-laporan">
@@ -95,7 +102,7 @@
                 </table>
                 <div class="mt-4 print:hidden">{{ $piutang->links() }}</div>
             @else
-                <x-laporan.tabel :baris="$baris" :kolom="$kolom" :jorok="! in_array($jenis, ['aging', 'proposal'], true)" />
+                <x-laporan.tabel :baris="$baris" :kolom="$kolom" :jorok="! in_array($jenis, ['aging', 'proposal'], true)" :bulat="in_array($jenis, ['posisi', 'aktivitas', 'arus-kas'], true)" />
             @endif
         </section>
         @if ($tahun === 2023 && $bulan === 12 && in_array($jenis, ['posisi', 'calk', 'neraca-saldo'], true))

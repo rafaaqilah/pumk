@@ -1,16 +1,16 @@
 @php
     use App\Support\Fungsi;
-    $ops = auth()->user()->punyaPeran('Staf Operasional');
+    $ops = auth()->user()->punyaPeran('Unit TJSL');
     $baris = fn ($label, $isi) => ['label' => $label, 'isi' => $isi];
     $warnaKol = ['Lancar' => '#047857', 'Kurang Lancar' => '#B45309', 'Diragukan' => '#C2410C', 'Macet' => '#BE123C', 'Lunas' => '#6D28D9', 'Belum Disalurkan' => '#64748B'];
 @endphp
 <x-layouts.app :judul="'Kontrak '.$k->no_kontrak" :subjudul="$k->nama_peminjam.' · '.($k->namaPerusahaan ?: 'Mitra Binaan')">
-    <div class="mb-6 flex flex-wrap items-center gap-3 print:hidden">
-        <x-tombol :href="route('kontrak')" varian="sekunder" ikon="kembali">Kembali ke daftar kontrak</x-tombol>
+    <x-slot:aksi>
+        <x-tombol :href="route('kontrak')" varian="sekunder" ikon="kembali">Kembali</x-tombol>
         @if ($ops)<x-tombol :href="route('kontrak.edit', $k)" varian="sekunder">Ubah kontrak</x-tombol>@endif
         <x-tombol :href="route('kartu-piutang', ['kontrak' => $k->no_kontrak])" varian="sekunder">Kartu piutang</x-tombol>
         <x-tombol :href="route('mitra.lihat', $k)" varian="sekunder">Data Mitra Binaan</x-tombol>
-    </div>
+    </x-slot:aksi>
 
     {{-- Ringkasan angka --}}
     <div class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -20,7 +20,7 @@
             ['Sisa piutang', Fungsi::rupiah($posisi['saldo_jumlah']), 'Pokok '.Fungsi::rupiah($posisi['saldo_pokok']).' · jasa '.Fungsi::rupiah($posisi['saldo_jasa'])],
             ['Tunggakan', $posisi['tunggakan'] > 0 ? Fungsi::rupiah($posisi['tunggakan']) : 'Tidak ada', $posisi['telat'] > 0 ? 'Telat '.$posisi['telat'].' hari · '.$posisi['bulan_tunggak'].' angsuran' : 'Pembayaran sesuai jadwal'],
         ] as [$label, $nilai, $ket])
-            <div class="rounded-2xl bg-white p-4 shadow-sm" style="box-shadow: inset 0 0 0 1px #E2E8F0">
+            <div class="tj-kartu rounded-2xl bg-white p-4 shadow-sm">
                 <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $label }}</p>
                 <p class="mt-1 text-xl font-bold tabular-nums text-navy-800">{{ $nilai }}</p>
                 <p class="text-xs text-slate-500">{{ $ket }}</p>
@@ -81,7 +81,7 @@
                             <td><x-status :nilai="$j->status" /></td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="py-8 text-center text-slate-500">Belum ada jaminan. @if ($ops)<a href="{{ route('jaminan.tambah', ['kontrak' => $k->no_kontrak]) }}" class="tautan">Catat jaminan</a>@endif</td></tr>
+                        <tr><td colspan="6" class="py-8 text-center text-slate-500"><x-kosong ikon="cari">Belum ada jaminan. @if ($ops)<a href="{{ route('jaminan.tambah', ['kontrak' => $k->no_kontrak]) }}" class="tautan">Catat jaminan</a>@endif</x-kosong></td></tr>
                     @endforelse
                 </tbody>
             </table>

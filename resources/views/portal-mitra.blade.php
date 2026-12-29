@@ -6,6 +6,8 @@
     $vaTampil = trim(chunk_split(preg_replace('/\D/', '', (string) $kontrak->VA), 4, ' ')) ?: '–';
     $konfirmasiTerakhir = $konfirmasi->first();
     $statusWarna = ['Lunas' => 'Lunas', 'Sebagian' => 'Kurang Lancar', 'Tertunggak' => 'Macet', 'Jatuh tempo berikutnya' => 'Menunggu'];
+    // Bulan cicilan dari angsuran_ke, mis. "November 2026"; null bila mitra memilih "Tidak tahu"
+    $bulanCicilan = fn ($ke, string $format = 'F Y') => F::bulanCicilan($kontrak, $ke, $format);
     $statusKonfirmasi = ['Menunggu' => 'Menunggu verifikasi', 'Diterima' => 'Terverifikasi', 'Ditolak' => 'Ditolak'];
 @endphp
 
@@ -43,7 +45,7 @@
     $pemberitahuan = collect()
         ->merge($konfirmasi->take(3)->map(fn ($k) => [
             'waktu' => $k->updated_at,
-            'judul' => 'Konfirmasi angsuran ke-'.($k->angsuran_ke ?? '-').' '.mb_strtolower($statusKonfirmasi[$k->status] ?? $k->status),
+            'judul' => 'Konfirmasi cicilan '.(($b = $bulanCicilan($k->angsuran_ke)) ? $b.' ' : '').mb_strtolower($statusKonfirmasi[$k->status] ?? $k->status),
             'isi' => F::rupiah($k->jumlah).($k->status === 'Ditolak' && $k->alasan_tolak ? ' · '.$k->alasan_tolak : ''),
             'penting' => $k->status === 'Ditolak',
             'tautan' => route('portal.konfirmasi'),
@@ -59,115 +61,6 @@
     $adaPenting = $pemberitahuan->contains('penting', true) || $p['tunggakan'] > 0;
 @endphp
 <x-layouts.mitra judul="Beranda" :kolektibilitas="$p['kolektibilitas']" :tanpa-kepala="true">
-    <style>
-        .pb-banner {
-            position: relative; z-index: 2; min-height: 218px; border-radius: 24px;
-            background: linear-gradient(100deg, #1B2A6B 0%, #1F4AA0 55%, #13A8E0 120%);
-            padding: 26px 28px; color: #fff;
-            box-shadow: 0 20px 40px -24px rgba(27, 42, 107, .7);
-        }
-        .pb-hias { position: absolute; inset: 0; overflow: hidden; border-radius: 24px; pointer-events: none; }
-        .pb-bulat { position: absolute; border-radius: 9999px; pointer-events: none; }
-        .pb-isi { position: relative; display: flex; min-height: 166px; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px; }
-        .pb-tanggal {
-            display: inline-flex; align-items: center; gap: 8px; border-radius: 9999px; background: rgba(255, 255, 255, .14);
-            padding: 6px 14px; font-size: 13px; font-weight: 600; color: #fff;
-        }
-        .pb-sapa { margin-top: 18px; font-size: 18px; font-weight: 600; color: #CFEFFD; }
-        .pb-nama { margin-top: 2px; font-size: 40px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
-        .pb-label {
-            display: inline-flex; align-items: center; gap: 7px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .28);
-            background: rgba(255, 255, 255, .1); padding: 6px 12px; font-size: 13px; font-weight: 600;
-        }
-        .pb-lonceng {
-            position: absolute; top: 0; right: 0; display: flex; height: 46px; width: 46px; align-items: center; justify-content: center;
-            border-radius: 14px; background: rgba(255, 255, 255, .16); color: #fff; transition: background .15s;
-        }
-        .pb-lonceng:hover { background: rgba(255, 255, 255, .26); }
-        .pb-lonceng-titik { position: absolute; top: 10px; right: 11px; height: 9px; width: 9px; border-radius: 9999px; background: #EF4444; box-shadow: 0 0 0 2px #2A57B0; }
-        .pb-notif {
-            position: absolute; top: 54px; right: 0; z-index: 30; width: min(340px, 80vw); border-radius: 18px; background: #fff;
-            padding: 8px; color: #14215A; box-shadow: 0 24px 50px -20px rgba(20, 33, 90, .5);
-        }
-        .pb-notif a { display: block; border-radius: 12px; padding: 10px 12px; }
-        .pb-notif a:hover { background: #F5F8FC; }
-        .pb-va {
-            display: flex; align-items: center; gap: 14px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .3);
-            background: rgba(255, 255, 255, .14); padding: 12px 12px 12px 12px; backdrop-filter: blur(6px);
-        }
-        .pb-va-ikon { display: flex; height: 48px; width: 48px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 13px; background: #fff; color: #1B2A6B; }
-        .pb-va-nomor { font-size: 22px; font-weight: 800; letter-spacing: .04em; white-space: nowrap; font-variant-numeric: tabular-nums; }
-        .pb-salin {
-            display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; background: #fff; padding: 8px 12px;
-            font-size: 13px; font-weight: 700; color: #1B2A6B;
-        }
-        .pb-salin:hover { background: #EEF4FF; }
-
-        .pb-grid3 { margin-top: 20px; display: grid; gap: 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-        .pb-grid2 { margin-top: 18px; display: grid; gap: 18px; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); }
-        .pb-kartu { border-radius: 22px; background: #fff; padding: 20px 22px; box-shadow: 0 10px 30px -18px rgba(27, 42, 107, .28); }
-        .pb-kartu-kepala { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-        .pb-kartu-judul { font-size: 17px; font-weight: 700; color: #14215A; }
-        .pb-redup { font-size: 12.5px; color: #8391A7; }
-        .pb-uang { font-weight: 800; color: #14215A; font-variant-numeric: tabular-nums; }
-
-        .pb-hari {
-            display: flex; height: 112px; width: 112px; flex-shrink: 0; flex-direction: column; align-items: center; justify-content: center;
-            border-radius: 20px; background: linear-gradient(160deg, #FFF4D6, #FDE7B0); color: #B45309;
-        }
-        .pb-hari-angka { font-size: 40px; font-weight: 800; line-height: 1; }
-        .pb-hari-teks { margin-top: 4px; font-size: 13px; font-weight: 700; }
-        .pb-hari.pb-telat { background: linear-gradient(160deg, #FEE2E2, #FECACA); color: #B91C1C; }
-        .pb-tombol-gradasi {
-            display: flex; min-height: 50px; flex: 1; align-items: center; justify-content: center; gap: 9px; border-radius: 14px;
-            background: linear-gradient(90deg, #1B2A6B, #1F4AA0 60%, #1A8BCF); font-size: 14.5px; font-weight: 700; color: #fff;
-            box-shadow: 0 12px 22px -14px rgba(27, 42, 107, .8);
-        }
-        .pb-tombol-gradasi:hover { filter: brightness(1.07); }
-        .pb-tombol-garis {
-            display: flex; height: 50px; width: 50px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 14px;
-            border: 1.5px solid #DCE3EE; color: #1B2A6B;
-        }
-        .pb-tombol-garis:hover { background: #F5F8FC; }
-
-        .pb-legenda { display: grid; gap: 12px; }
-        .pb-legenda-titik { display: inline-block; height: 10px; width: 10px; border-radius: 3px; margin-right: 8px; }
-
-        .pb-ringkas { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
-        .pb-ringkas + .pb-ringkas { border-top: 1px solid #EEF2F7; }
-        .pb-ringkas-ikon { display: flex; height: 46px; width: 46px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 14px; }
-
-        .pb-tabel { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-        .pb-tabel th { padding: 10px 10px; white-space: nowrap; text-align: left; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8391A7; border-bottom: 1px solid #E8EDF4; }
-        .pb-tabel td { padding: 13px 10px; border-bottom: 1px solid #EEF2F7; color: #334155; white-space: nowrap; }
-        .pb-tabel tr:last-child td { border-bottom: 0; }
-        .pb-tabel .pb-angka { text-align: right; font-variant-numeric: tabular-nums; }
-        .pb-tabel .pm-pil { font-size: 11.5px; padding: 4px 9px; }
-
-        .pb-garis-waktu { position: relative; display: grid; gap: 22px; }
-        .pb-langkah { position: relative; display: flex; gap: 14px; }
-        .pb-langkah:not(:last-child)::after { content: ''; position: absolute; left: 15px; top: 34px; bottom: -20px; width: 2px; background: #D6E9F5; }
-        .pb-bulatan { display: flex; height: 32px; width: 32px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; }
-        .pb-selesai { background: #13A8E0; color: #fff; box-shadow: 0 6px 14px -6px rgba(19, 168, 224, .8); }
-        .pb-berjalan { border: 2px solid #13A8E0; background: #fff; color: #13A8E0; }
-        .pb-ditolak { background: #DC2626; color: #fff; }
-        .pb-belum { border: 2px solid #D5DCE6; background: #F5F8FC; }
-        .pb-langkah-judul { font-size: 15px; font-weight: 700; color: #14215A; }
-        .pb-langkah.pb-redupkan .pb-langkah-judul { color: #94A3B8; }
-
-        @media (max-width: 1279px) {
-            .pb-grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .pb-grid2 { grid-template-columns: minmax(0, 1fr); }
-        }
-        @media (max-width: 767px) {
-            .pb-grid3 { grid-template-columns: minmax(0, 1fr); }
-            .pb-banner { padding: 22px 18px; }
-            .pb-nama { font-size: 30px; }
-            .pb-va { width: 100%; }
-            .pb-va-nomor { font-size: 17px; letter-spacing: .02em; }
-            .pb-titik-hias { display: none; }
-        }
-    </style>
 
     {{-- ================= BANNER ================= --}}
     <section class="pb-banner">
@@ -249,7 +142,7 @@
         <section class="pb-kartu">
             <div class="pb-kartu-kepala">
                 <h2 class="pb-kartu-judul">Angsuran Berikutnya</h2>
-                <span class="pm-pil pm-pil-kuning">{{ $berikut ? 'Ke-'.$berikut['ke'] : '-' }}</span>
+                <span class="pm-pil pm-pil-kuning">{{ $berikut ? F::tanggal($berikut['jatuh_tempo'], 'M Y') : '-' }}</span>
             </div>
             @if ($berikut)
                 <div class="mt-4 flex items-center gap-4">
@@ -337,7 +230,7 @@
                 </span>
                 <div class="min-w-0">
                     <p class="pb-redup" style="color:#475569">Cicilan per Bulan</p>
-                    <p class="pb-uang" style="font-size: 20px">{{ F::rupiah($kontrak->cicilanperbln) }}</p>
+                    <p class="pb-uang" style="font-size: 20px">{{ $a1 ? F::rupiah($a1['pokok'] + $a1['jasa']) : F::rupiah($kontrak->cicilanperbln) }}</p>
                     <p class="pb-redup">@if ($a1)pokok {{ F::angka($a1['pokok']) }} + jasa {{ F::angka($a1['jasa']) }}@else - @endif</p>
                 </div>
             </div>
@@ -367,12 +260,12 @@
             </div>
             <div class="mt-3 overflow-x-auto">
                 <table class="pb-tabel">
-                    <thead><tr><th>Angsuran</th><th>Jatuh Tempo</th><th class="pb-angka">Pokok</th><th class="pb-angka">Jasa</th><th class="pb-angka">Jumlah</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Cicilan Bulan</th><th>Jatuh Tempo</th><th class="pb-angka">Pokok</th><th class="pb-angka">Jasa</th><th class="pb-angka">Jumlah</th><th>Status</th></tr></thead>
                     <tbody>
                         @forelse ($potongan as $a)
                             @php [$teksStatus, $kelasStatus] = $statusJadwal($a); @endphp
                             <tr>
-                                <td style="font-weight: 700; color: #14215A">{{ $a['ke'] }}</td>
+                                <td style="font-weight: 700; color: #14215A; white-space: nowrap">{{ F::tanggal($a['jatuh_tempo'], 'M Y') }}</td>
                                 <td>{{ F::tanggal($a['jatuh_tempo'], 'd/m/Y') }}</td>
                                 <td class="pb-angka">{{ F::angka($a['pokok']) }}</td>
                                 <td class="pb-angka">{{ F::angka($a['jasa']) }}</td>
@@ -404,7 +297,7 @@
                             <p class="pb-redup">{{ F::tanggal($konfirmasiTerakhir->created_at, 'd/m/Y') }} · {{ F::rupiah($konfirmasiTerakhir->jumlah) }} · bukti transfer diunggah</p>
                         </div>
                     </li>
-                    {{-- 2. Diperiksa Staf Operasional: berjalan bila masih menunggu --}}
+                    {{-- 2. Diperiksa Unit TJSL: berjalan bila masih menunggu --}}
                     <li class="pb-langkah">
                         @if ($st === 'Menunggu')
                             <span class="pb-bulatan pb-berjalan"><svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg></span>
@@ -412,7 +305,7 @@
                             <span class="pb-bulatan pb-selesai">{!! $centang !!}</span>
                         @endif
                         <div class="min-w-0">
-                            <p class="pb-langkah-judul">Diperiksa Staf Operasional @if ($st === 'Menunggu')<span class="pm-pil pm-pil-biru" style="margin-left: 6px; vertical-align: 2px">Sedang diproses</span>@endif</p>
+                            <p class="pb-langkah-judul">Diperiksa Unit TJSL @if ($st === 'Menunggu')<span class="pm-pil pm-pil-biru" style="margin-left: 6px; vertical-align: 2px">Sedang diproses</span>@endif</p>
                             <p class="pb-redup">Dicocokkan dengan mutasi Virtual Account</p>
                         </div>
                     </li>
@@ -439,7 +332,7 @@
                         </div>
                     </li>
                 </ol>
-                <p class="pb-redup mt-5">Angsuran ke-{{ $konfirmasiTerakhir->angsuran_ke ?? '-' }} · tanggal transfer {{ F::tanggal($konfirmasiTerakhir->tanggal_bayar, 'd/m/Y') }}</p>
+                <p class="pb-redup mt-5">Cicilan {{ $bulanCicilan($konfirmasiTerakhir->angsuran_ke) ?? '–' }} · tanggal transfer {{ F::tanggal($konfirmasiTerakhir->tanggal_bayar, 'd/m/Y') }}</p>
             @else
                 <p class="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">Belum ada konfirmasi pembayaran. Setelah transfer ke Virtual Account, kirim konfirmasi lewat menu Konfirmasi Pembayaran.</p>
             @endif
@@ -450,82 +343,28 @@
 @elseif ($halaman === 'konfirmasi')
 @php
     $belumLunas = collect($kartu['jadwal'])->filter(fn ($a) => $a['status'] !== 'Lunas');
-    $pilihAwal = old('angsuran_ke', $berikut['ke'] ?? null);
     $menungguKe = $ringkasan['menunggu_ke'];
+    // Pilihan awal: bulan cicilan berikutnya yang belum dibayar dan belum dikonfirmasi
+    $cicilanAwal = $belumLunas->first(fn ($a) => ! in_array((int) $a['ke'], $menungguKe, true)) ?? $belumLunas->first();
+    $pilihAwal = old('cicilan_bulan', $errors->any() ? '' : ($cicilanAwal ? $cicilanAwal['jatuh_tempo']->format('Y-m') : '')) ?? '';
+    $sisaCicilan = $belumLunas->mapWithKeys(fn ($a) => [$a['jatuh_tempo']->format('Y-m') => F::angka($a['pokok'] + $a['jasa'] - $a['terbayar'])]);
     $pilStatus = ['Menunggu' => ['Menunggu verifikasi', 'pm-pil-biru'], 'Diterima' => ['Terverifikasi', 'pm-pil-hijau'], 'Ditolak' => ['Ditolak', 'pm-pil-merah']];
     $kelasIsian = fn (string $nama) => 'pk-isian'.($errors->has($nama) ? ' pk-isian-galat' : '');
 @endphp
 <x-layouts.mitra :kolektibilitas="$p['kolektibilitas']" judul="Konfirmasi Pembayaran" subjudul="Kirim bukti transfer setelah Anda membayar angsuran ke Virtual Account.">
-    <style>
-        .pk-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
-        .pk-kartu { border-radius: 22px; background: #fff; padding: 22px 24px; box-shadow: 0 10px 30px -18px rgba(27, 42, 107, .28); }
-        .pk-judul { font-size: 17px; font-weight: 700; color: #14215A; }
-        .pk-sub { margin-top: 2px; font-size: 13px; color: #8391A7; }
-        .pk-form { margin-top: 18px; display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .pk-penuh { grid-column: 1 / -1; }
-        .pk-label { margin-bottom: 7px; display: block; font-size: 13.5px; font-weight: 700; color: #14215A; }
-        .pk-label span { color: #DC2626; }
-        .pk-isian {
-            display: block; height: 50px; width: 100%; border-radius: 14px; border: 1.5px solid #CBD5E1; background: #fff !important;
-            padding: 0 14px; font-size: 14.5px; font-weight: 500; color: #14215A; outline: none; transition: border-color .15s, box-shadow .15s;
-        }
-        textarea.pk-isian { height: auto; padding: 12px 14px; }
-        .pk-isian:hover { border-color: #94A3B8; }
-        .pk-isian:focus { border: 2px solid #1B2A6B; box-shadow: 0 0 0 4px rgba(27, 42, 107, .08); }
-        .pk-isian[readonly] { background: #F5F8FC !important; color: #475569; border-color: #E2E8F0; }
-        .pk-isian-galat, .pk-isian[aria-invalid='true'] { border: 2px solid #DC2626; }
-        .pk-uang { position: relative; }
-        .pk-uang > span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 14.5px; font-weight: 700; color: #64748B; }
-        .pk-uang input { padding-left: 42px; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
-        .pk-bantu { margin-top: 6px; font-size: 12.5px; color: #64748B; }
-        .pk-unggah {
-            display: flex; cursor: pointer; flex-wrap: wrap; align-items: center; gap: 14px; border-radius: 18px; border: 2px dashed #BFD0E6;
-            background: #F7FAFE; padding: 18px; transition: border-color .15s, background .15s;
-        }
-        .pk-unggah:hover { border-color: #13A8E0; background: #F0F8FE; }
-        .pk-unggah.pk-ada { border-style: solid; border-color: #13A8E0; background: #EFF9FE; }
-        .pk-unggah-ikon { display: flex; height: 48px; width: 48px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 14px; background: linear-gradient(135deg, #1B2A6B, #13A8E0); color: #fff; }
-        .pk-pilih { border-radius: 10px; background: #fff; padding: 8px 14px; font-size: 13px; font-weight: 700; color: #1B2A6B; box-shadow: inset 0 0 0 1.5px #CBD5E1; }
-        .pk-tombol {
-            display: inline-flex; min-height: 52px; align-items: center; justify-content: center; gap: 9px; border-radius: 14px; padding: 0 26px;
-            background: linear-gradient(90deg, #1B2A6B, #1F4AA0 60%, #1A8BCF); font-size: 15px; font-weight: 700; color: #fff;
-            box-shadow: 0 12px 22px -14px rgba(27, 42, 107, .8);
-        }
-        .pk-tombol:hover { filter: brightness(1.07); }
-        .pk-tombol:disabled { opacity: .65; cursor: wait; }
-        .pk-tombol-dua { display: inline-flex; min-height: 52px; align-items: center; border-radius: 14px; padding: 0 22px; font-size: 15px; font-weight: 700; color: #1B2A6B; box-shadow: inset 0 0 0 1.5px #CBD5E1; }
-        .pk-tombol-dua:hover { background: #F5F8FC; }
-
-        .pk-va { position: relative; overflow: hidden; border-radius: 22px; background: linear-gradient(120deg, #1B2A6B 0%, #1F4AA0 60%, #13A8E0 130%); padding: 22px; color: #fff; box-shadow: 0 16px 30px -18px rgba(27, 42, 107, .8); }
-        .pk-va-nomor { margin-top: 6px; font-size: 26px; font-weight: 800; letter-spacing: .05em; font-variant-numeric: tabular-nums; }
-        .pk-va-salin { margin-top: 14px; display: inline-flex; align-items: center; gap: 7px; border-radius: 11px; background: #fff; padding: 9px 14px; font-size: 13.5px; font-weight: 700; color: #1B2A6B; }
-        .pk-tagihan { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: 16px; padding: 14px 16px; }
-        .pk-langkah { margin-top: 14px; display: grid; gap: 14px; }
-        .pk-langkah li { display: flex; gap: 12px; font-size: 13.5px; color: #475569; }
-        .pk-no { display: flex; height: 28px; width: 28px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; background: #E3F5FD; font-size: 13px; font-weight: 800; color: #0E8CC0; }
-
-        .pk-tabel { width: 100%; border-collapse: collapse; font-size: 14px; }
-        .pk-tabel th { padding: 10px 12px; text-align: left; white-space: nowrap; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8391A7; border-bottom: 1px solid #E8EDF4; }
-        .pk-tabel td { padding: 13px 12px; border-bottom: 1px solid #EEF2F7; color: #334155; vertical-align: middle; }
-        .pk-tabel tr:last-child td { border-bottom: 0; }
-        .pk-angka { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-        @media (max-width: 1279px) { .pk-grid { grid-template-columns: minmax(0, 1fr); } }
-        @media (max-width: 639px) { .pk-form { grid-template-columns: minmax(0, 1fr); } .pk-kartu { padding: 18px 16px; } }
-    </style>
 
     <div class="pk-grid">
         {{-- ================= FORM ================= --}}
         <section class="pk-kartu">
             <h2 class="pk-judul">Form Konfirmasi</h2>
-            <p class="pk-sub">Isi sesuai bukti transfer. Konfirmasi akan diperiksa Staf Operasional.</p>
+            <p class="pk-sub">Isi sesuai bukti transfer. Konfirmasi akan diperiksa Unit TJSL.</p>
 
             @if (! $p['disalurkan'] || $p['lunas'])
                 <p class="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">{{ $p['lunas'] ? 'Pinjaman Anda sudah lunas. Terima kasih.' : 'Pinjaman belum disalurkan, konfirmasi belum dapat dikirim.' }}</p>
             @else
                 <form method="POST" action="{{ route('portal.konfirmasi.kirim') }}" enctype="multipart/form-data" class="pk-form"
-                      data-judul="Kirim konfirmasi pembayaran?" data-konfirmasi="Pastikan tanggal, jumlah, dan bukti transfer sudah sesuai. Konfirmasi akan diperiksa Staf Operasional."
-                      x-data="{ kirim: false, jadwal: {{ Js::from($belumLunas->mapWithKeys(fn ($a) => [$a['ke'] => F::angka($a['pokok'] + $a['jasa'] - $a['terbayar'])])) }}, ke: '{{ $pilihAwal }}', jumlah: {{ Js::from(old('jumlah', $berikut ? F::angka($berikut['sisa']) : '')) }}, namaFile: '' }"
+                      data-judul="Kirim konfirmasi pembayaran?" data-konfirmasi="Pastikan tanggal, jumlah, dan bukti transfer sudah sesuai. Konfirmasi akan diperiksa Unit TJSL."
+                      x-data="{ kirim: false, jadwal: {{ Js::from($sisaCicilan) }}, bulan: {{ Js::from((string) $pilihAwal) }}, jumlah: {{ Js::from(old('jumlah', $sisaCicilan[$pilihAwal] ?? '')) }}, namaFile: '' }"
                       x-on:submit="kirim = true">
                     @csrf
                     <input type="hidden" name="token" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
@@ -535,13 +374,16 @@
                         <input id="pk-kontrak" value="{{ $kontrak->no_kontrak }}" readonly class="pk-isian">
                     </div>
                     <div>
-                        <label class="pk-label" for="f-ke">Angsuran ke <span>*</span></label>
-                        <select id="f-ke" name="angsuran_ke" x-model="ke" x-on:change="jumlah = jadwal[ke] ?? jumlah" required class="{{ $kelasIsian('angsuran_ke') }}" @if ($errors->has('angsuran_ke')) aria-invalid="true" @endif>
+                        <label class="pk-label" for="f-bulan">Cicilan Bulan <span style="color:#94A3B8; font-weight:500">(opsional)</span></label>
+                        <select id="f-bulan" name="cicilan_bulan" x-model="bulan" x-on:change="jumlah = jadwal[bulan] ?? jumlah" class="{{ $kelasIsian('cicilan_bulan') }}" @if ($errors->has('cicilan_bulan')) aria-invalid="true" @endif>
                             @foreach ($belumLunas as $a)
-                                <option value="{{ $a['ke'] }}" @selected((string) $pilihAwal === (string) $a['ke'])>Ke-{{ $a['ke'] }} · jatuh tempo {{ F::tanggal($a['jatuh_tempo'], 'd/m/Y') }}{{ in_array($a['status'], ['Tertunggak', 'Sebagian'], true) ? ' (terlambat)' : '' }}{{ in_array((int) $a['ke'], $menungguKe, true) ? ' · sedang diverifikasi' : '' }}</option>
+                                @php $nilaiBulan = $a['jatuh_tempo']->format('Y-m'); @endphp
+                                <option value="{{ $nilaiBulan }}" @selected((string) $pilihAwal === $nilaiBulan)>{{ F::tanggal($a['jatuh_tempo'], 'F Y') }}{{ in_array($a['status'], ['Tertunggak', 'Sebagian'], true) ? ' (terlambat)' : '' }}{{ in_array((int) $a['ke'], $menungguKe, true) ? ' · sedang diverifikasi' : '' }}</option>
                             @endforeach
+                            <option value="" @selected((string) $pilihAwal === '')>Tidak tahu</option>
                         </select>
-                        @error('angsuran_ke')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
+                        @error('cicilan_bulan')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
+                        <p class="pk-bantu hint-isian">Pilih bulan cicilan yang Anda bayar.</p>
                     </div>
                     <div>
                         <label class="pk-label" for="f-tanggal_bayar">Tanggal Transfer <span>*</span></label>
@@ -555,7 +397,7 @@
                             <input id="f-jumlah" name="jumlah" x-model="jumlah" inputmode="numeric" autocomplete="off" data-uang required class="{{ $kelasIsian('jumlah') }}" @if ($errors->has('jumlah')) aria-invalid="true" @endif>
                         </div>
                         @error('jumlah')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
-                        <p class="pk-bantu hint-isian" x-text="'Tagihan angsuran ke-' + ke + ': Rp' + (jadwal[ke] ?? '-')"></p>
+                        <p class="pk-bantu hint-isian" x-show="jadwal[bulan]" x-text="'Tagihan bulan ini: Rp' + (jadwal[bulan] ?? '-')"></p>
                     </div>
                     <div class="pk-penuh">
                         <label class="pk-label" for="pk-va">Ditransfer ke</label>
@@ -625,7 +467,7 @@
                 <div class="pk-tagihan" style="background: #F5F8FC">
                     <div>
                         <p style="font-size: 12.5px; color: #64748B">Angsuran berikutnya</p>
-                        <p style="font-size: 14px; font-weight: 700; color: #14215A">{{ $berikut ? 'Ke-'.$berikut['ke'].' · '.F::tanggal($berikut['jatuh_tempo'], 'd M Y') : '-' }}</p>
+                        <p style="font-size: 14px; font-weight: 700; color: #14215A">{{ $berikut ? F::tanggal($berikut['jatuh_tempo'], 'F Y').' · jatuh tempo '.F::tanggal($berikut['jatuh_tempo'], 'd M Y') : '-' }}</p>
                     </div>
                     <p style="font-size: 18px; font-weight: 800; color: #14215A; font-variant-numeric: tabular-nums">{{ $berikut ? F::rupiah($berikut['sisa']) : '-' }}</p>
                 </div>
@@ -635,9 +477,9 @@
                 <h3 class="pk-judul" style="font-size: 16px">Langkah konfirmasi</h3>
                 <ol class="pk-langkah">
                     <li><span class="pk-no">1</span><span>Transfer angsuran ke Virtual Account di atas.</span></li>
-                    <li><span class="pk-no">2</span><span>Pilih angsuran, isi tanggal dan jumlah transfer.</span></li>
+                    <li><span class="pk-no">2</span><span>Pilih bulan cicilan, isi tanggal dan jumlah transfer.</span></li>
                     <li><span class="pk-no">3</span><span>Unggah bukti transfer, lalu kirim.</span></li>
-                    <li><span class="pk-no">4</span><span>Staf Operasional mencocokkan dengan mutasi VA. Status tampil di Riwayat Konfirmasi.</span></li>
+                    <li><span class="pk-no">4</span><span>Unit TJSL mencocokkan dengan mutasi VA. Status tampil di Riwayat Konfirmasi.</span></li>
                 </ol>
             </section>
         </div>
@@ -648,18 +490,18 @@
         <div class="flex flex-wrap items-end justify-between gap-2">
             <div>
                 <h2 class="pk-judul">Riwayat Konfirmasi</h2>
-                <p class="pk-sub">Status diperbarui setelah diverifikasi Staf Operasional.</p>
+                <p class="pk-sub">Status diperbarui setelah diverifikasi Unit TJSL.</p>
             </div>
         </div>
         <div class="mt-3 overflow-x-auto">
             <table class="pk-tabel">
-                <thead><tr><th>Dikirim</th><th>Angsuran</th><th>Tanggal transfer</th><th class="pk-angka">Jumlah</th><th>Bukti</th><th>Status</th></tr></thead>
+                <thead><tr><th>Dikirim</th><th>Cicilan Bulan</th><th>Tanggal transfer</th><th class="pk-angka">Jumlah</th><th>Bukti</th><th>Status</th></tr></thead>
                 <tbody>
                     @forelse ($konfirmasi as $k)
                         @php [$teks, $kelas] = $pilStatus[$k->status] ?? [$k->status, 'pm-pil-abu']; @endphp
                         <tr>
                             <td style="white-space: nowrap">{{ F::tanggal($k->created_at, 'd/m/Y H:i') }}</td>
-                            <td style="font-weight: 700; color: #14215A">{{ $k->angsuran_ke ? 'Ke-'.$k->angsuran_ke : '-' }}</td>
+                            <td style="font-weight: 700; color: #14215A">{{ $bulanCicilan($k->angsuran_ke, 'M Y') ?? '–' }}</td>
                             <td style="white-space: nowrap">{{ F::tanggal($k->tanggal_bayar, 'd/m/Y') }}</td>
                             <td class="pk-angka" style="font-weight: 800; color: #14215A">{{ F::rupiah($k->jumlah) }}</td>
                             <td>
@@ -703,67 +545,6 @@
     $namaSaya = $kontrak?->nama_peminjam ?: auth()->user()->nama;
 @endphp
 <x-layouts.mitra :kolektibilitas="$p['kolektibilitas']" judul="Kritik & Saran" subjudul="Sampaikan kritik, saran, atau pertanyaan untuk Unit TJSL PT INTI.">
-    <style>
-        .ks-banner { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; border-radius: 24px; background: linear-gradient(115deg, #1B2A6B 0%, #1F4AA0 55%, #13A8E0 120%); padding: 24px 28px; color: #fff; box-shadow: 0 18px 34px -20px rgba(27, 42, 107, .85); }
-        .ks-hias { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-        .ks-hias span { position: absolute; border-radius: 9999px; background: rgba(255, 255, 255, .08); }
-        .ks-banner-ikon { display: flex; height: 54px; width: 54px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 16px; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
-        .ks-banner h2 { font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
-        .ks-banner p { margin-top: 3px; font-size: 13.5px; color: #D5E5FB; max-width: 520px; }
-        .ks-statistik { position: relative; display: flex; gap: 10px; }
-        .ks-stat { min-width: 98px; border-radius: 16px; background: rgba(255, 255, 255, .13); padding: 10px 14px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
-        .ks-stat b { display: block; font-size: 22px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-        .ks-stat small { font-size: 12px; color: #D5E5FB; }
-
-        .ks-grid { margin-top: 18px; display: grid; gap: 18px; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: stretch; }
-        .ks-grid > .ks-kartu { display: flex; flex-direction: column; }
-        .ks-grid form { display: flex; flex: 1; flex-direction: column; }
-        .ks-kartu { border-radius: 22px; background: #fff; padding: 22px 24px; box-shadow: 0 10px 30px -18px rgba(27, 42, 107, .28); }
-        .ks-judul { font-size: 17px; font-weight: 700; color: #14215A; }
-        .ks-sub { margin-top: 2px; font-size: 13px; color: #8391A7; }
-        .ks-label { margin: 18px 0 8px; display: block; font-size: 13.5px; font-weight: 700; color: #14215A; }
-        .ks-label span { color: #DC2626; }
-        .ks-isian { display: block; width: 100%; flex: 1; min-height: 140px; resize: vertical; border-radius: 16px; border: 1.5px solid #CBD5E1; background: #fff !important; padding: 14px 16px; font-size: 14.5px; line-height: 1.6; color: #14215A; outline: none; transition: border-color .15s, box-shadow .15s; }
-        .ks-isian:hover { border-color: #94A3B8; }
-        .ks-isian:focus { border: 2px solid #1B2A6B; box-shadow: 0 0 0 4px rgba(27, 42, 107, .08); }
-        .ks-isian[aria-invalid='true'] { border: 2px solid #DC2626; }
-        .ks-bawah-form { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-        .ks-hitung { font-size: 12.5px; color: #8391A7; font-variant-numeric: tabular-nums; }
-        .ks-tombol { display: inline-flex; min-height: 50px; align-items: center; justify-content: center; gap: 9px; border-radius: 14px; padding: 0 26px; background: linear-gradient(90deg, #1B2A6B, #1F4AA0 60%, #1A8BCF); font-size: 15px; font-weight: 700; color: #fff; box-shadow: 0 12px 22px -14px rgba(27, 42, 107, .8); }
-        .ks-tombol:hover { filter: brightness(1.07); }
-        .ks-tombol:disabled { opacity: .65; cursor: wait; }
-
-        .ks-info li { display: flex; gap: 12px; font-size: 13.5px; color: #475569; }
-        .ks-info { display: flex; flex-direction: column; gap: 20px; }
-        .ks-info-ikon { display: flex; height: 34px; width: 34px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 11px; background: #E3F5FD; color: #0E8CC0; }
-        .ks-info b { display: block; color: #14215A; font-size: 13.5px; }
-
-        .ks-tab { display: inline-flex; gap: 4px; border-radius: 14px; background: #EEF2F8; padding: 4px; }
-        .ks-tab button { border-radius: 11px; padding: 7px 14px; font-size: 13px; font-weight: 600; color: #64748B; }
-        .ks-tab button.ks-tab-aktif { background: #fff; color: #1B2A6B; box-shadow: 0 2px 8px -4px rgba(20, 33, 90, .35); }
-        .ks-utas { margin-top: 16px; display: grid; gap: 14px; }
-        .ks-item { border-radius: 18px; background: #F7FAFE; padding: 16px 18px; box-shadow: inset 0 0 0 1px #E8EEF6; }
-        .ks-item-atas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-        .ks-pengirim { display: flex; align-items: center; gap: 10px; }
-        .ks-av { display: flex; height: 34px; width: 34px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; font-size: 12.5px; font-weight: 800; }
-        .ks-av-saya { background: linear-gradient(135deg, #1B2A6B, #13A8E0); color: #fff; }
-        .ks-av-tjsl { background: #fff; box-shadow: inset 0 0 0 1px #E2E8F0; }
-        .ks-av-tjsl img { height: 12px; width: auto; }
-        .ks-nama { font-size: 13.5px; font-weight: 700; color: #14215A; }
-        .ks-waktu { font-size: 12px; color: #8391A7; }
-        .ks-gelembung { margin: 10px 0 0 44px; width: fit-content; max-width: min(720px, calc(100% - 44px)); white-space: pre-line; border-radius: 4px 16px 16px 16px; background: #fff; padding: 12px 14px; font-size: 14px; line-height: 1.6; color: #334155; box-shadow: 0 1px 0 #E8EEF6; }
-        .ks-balas { margin: 12px 0 0 44px; max-width: 760px; border-left: 3px solid #13A8E0; padding-left: 14px; }
-        .ks-balas .ks-gelembung { margin-left: 0; background: #E9F7FD; color: #14215A; border-radius: 16px 4px 16px 16px; }
-        .ks-tunggu { margin: 10px 0 0 44px; display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: #8391A7; }
-        .ks-kosong { border-radius: 18px; border: 2px dashed #D6E0EE; padding: 34px 20px; text-align: center; color: #8391A7; }
-        .ks-kosong-ikon { margin: 0 auto 10px; display: flex; height: 56px; width: 56px; align-items: center; justify-content: center; border-radius: 18px; background: #EEF4FC; color: #1F4AA0; }
-
-        @media (max-width: 1100px) { .ks-grid { grid-template-columns: minmax(0, 1fr); } }
-        @media (max-width: 639px) {
-            .ks-banner { padding: 20px; } .ks-statistik { width: 100%; } .ks-stat { flex: 1; min-width: 0; }
-            .ks-kartu { padding: 18px 16px; } .ks-gelembung, .ks-balas, .ks-tunggu { margin-left: 0; }
-        }
-    </style>
 
     {{-- ================= BANNER ================= --}}
     <section class="ks-banner">
@@ -813,7 +594,7 @@
             <h3 class="ks-judul" style="font-size: 16px">Agar pesan mudah ditindaklanjuti</h3>
             <ul class="ks-info" style="margin: 18px 0 20px">
                 <li><span class="ks-info-ikon"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z" /></svg></span><span><b>Satu pesan, satu hal</b>Kirim pesan terpisah untuk hal yang berbeda supaya tanggapannya lebih jelas.</span></li>
-                <li><span class="ks-info-ikon"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg></span><span><b>Tulis dengan jelas</b>Sebutkan tanggal, angsuran ke berapa, atau jumlah jika berkaitan dengan pembayaran.</span></li>
+                <li><span class="ks-info-ikon"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg></span><span><b>Tulis dengan jelas</b>Sebutkan tanggal, bulan cicilan, atau jumlah jika berkaitan dengan pembayaran.</span></li>
                 <li><span class="ks-info-ikon"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" /></svg></span><span><b>Pantau tanggapan</b>Tanggapan Tim TJSL tampil di Riwayat Pesan dan di lonceng Beranda.</span></li>
             </ul>
             <div style="margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid #EEF2F7; padding-top: 14px"><span style="font-size: 12.5px; color: #8391A7; margin-right: 2px">Status pesan:</span>

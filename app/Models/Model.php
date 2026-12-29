@@ -23,12 +23,16 @@ use Illuminate\Support\Collection;
 class User extends Authenticatable
 {
     public const MITRA = 'Mitra Binaan';
-    public const OPERASIONAL = 'Staf Operasional';
-    public const AKUNTANSI = 'Staf Akuntansi';
+    /** Seluruh petugas TJSL: gabungan Staf Operasional dan Staf Akuntansi yang lama. */
+    public const UNIT = 'Unit TJSL';
     public const MANAGER = 'Manager';
+    public const VP = 'VP';
     public const ADMIN = 'Admin';
 
-    public const SEMUA_PERAN = [self::MITRA, self::OPERASIONAL, self::AKUNTANSI, self::MANAGER, self::ADMIN];
+    public const SEMUA_PERAN = [self::MITRA, self::UNIT, self::MANAGER, self::VP, self::ADMIN];
+
+    /** Peran pimpinan: hanya melihat Dashboard dan Laporan, tanpa tambah, ubah, atau hapus. */
+    public const PIMPINAN = [self::MANAGER, self::VP];
 
     protected $fillable = ['nama', 'username', 'password', 'peran', 'id_mitra', 'aktif', 'harus_ganti_password', 'sandi_sementara'];
 
@@ -72,6 +76,9 @@ class Akun extends Model
         'Liabilitas Jangka Pendek', 'Liabilitas Jangka Panjang',
         'Aset Neto', 'Pendapatan', 'Beban',
     ];
+
+    /** Kode Rekening penerimaan cicilan (kolom korek): hanya tiga ini yang dipakai. BRI = pilihan awal. */
+    public const REKENING = ['101010204' => 'BRI', '101010101' => 'Kas', '101010201' => 'Mandiri'];
 
     /** Akun yang di PKBL dipecah per sektor (atau per jenis) dan digabung di laporan: awalan => kode induk. */
     public const INDUK = [
@@ -122,6 +129,14 @@ class Akun extends Model
         }
 
         return $kode;
+    }
+
+    /** Kode dan nama singkat rekening, mis. "101010204 BRI". Kosong bila tidak tercatat (data lama berisi 0). */
+    public static function rekening(mixed $kode): string
+    {
+        $kode = trim((string) $kode);
+
+        return in_array($kode, ['', '0'], true) ? '' : trim($kode.' '.(self::REKENING[$kode] ?? ''));
     }
 
     /** Nama persis seperti di PKBL (tanpa spasi di depan dan belakang). */

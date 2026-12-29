@@ -1,5 +1,5 @@
-@props(['baris', 'kolom', 'jorok' => true])
-{{-- Template laporan PKBL: dipakai data lama PKBL dan hitungan sistem, supaya susunannya sama. --}}
+@props(['baris', 'kolom', 'jorok' => true, 'bulat' => false])
+{{-- Susunan laporan sesuai contoh perusahaan: dipakai data lama PKBL dan hitungan sistem, supaya susunannya sama. --}}
 <table class="tabel tabel-laporan">
     <thead><tr>@foreach ($kolom as $i => $k)<th @class(['angka' => $i > 0])>{{ $k }}</th>@endforeach</tr></thead>
     <tbody>
@@ -9,7 +9,7 @@
             @else
                 <tr @class(['baris-'.$b['gaya'] => $b['gaya']])>
                     <td @class(['pl-8' => ! $b['gaya'] && $jorok])>@if ($b['no']){{ $b['no'] }}&nbsp;&nbsp;@endif{{ $b['nama'] }}</td>
-                    @foreach ($b['nilai'] as $v)<td class="angka">{{ \App\Support\Fungsi::angka($v) }}</td>@endforeach
+                    @foreach ($b['nilai'] as $v)<td class="angka">{{ $bulat ? \App\Support\Fungsi::bulat($v) : \App\Support\Fungsi::angka($v) }}</td>@endforeach
                 </tr>
             @endif
         @empty

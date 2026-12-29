@@ -1,4 +1,4 @@
-@php use App\Support\Fungsi; $ops = auth()->user()->punyaPeran('Staf Operasional'); @endphp
+@php use App\Support\Fungsi; $ops = auth()->user()->punyaPeran('Unit TJSL'); @endphp
 <x-layouts.app judul="Verifikasi Konfirmasi" subjudul="Konfirmasi pembayaran dari Portal Mitra · diterima langsung menjadi jurnal angsuran">
     <div class="mb-6 flex flex-wrap gap-2">
         @foreach (['Menunggu', 'Diterima', 'Ditolak'] as $s)
@@ -14,7 +14,7 @@
                     <dl class="grid grid-cols-2 gap-3 text-sm">
                         <div><dt class="text-slate-500">Tanggal bayar</dt><dd class="font-semibold">{{ Fungsi::tanggal($lihat->tanggal_bayar) }}</dd></div>
                         <div><dt class="text-slate-500">Jumlah</dt><dd class="text-lg font-bold tabular-nums text-navy-800">{{ Fungsi::rupiah($lihat->jumlah) }}</dd></div>
-                        <div><dt class="text-slate-500">Angsuran ke</dt><dd class="font-semibold">{{ $lihat->angsuran_ke ?? '–' }}</dd></div>
+                        <div><dt class="text-slate-500">Cicilan Bulan</dt><dd class="font-semibold">{{ Fungsi::bulanCicilan($kontrak, $lihat->angsuran_ke, 'M Y') ?? '–' }}</dd></div>
                         <div><dt class="text-slate-500">Nama pengirim</dt><dd>{{ $lihat->nama_pengirim ?? '–' }}</dd></div>
                         <div><dt class="text-slate-500">Catatan mitra</dt><dd>{{ $lihat->catatan ?? '–' }}</dd></div>
                         <div><dt class="text-slate-500">Status</dt><dd><x-status :nilai="$lihat->status" /></dd></div>
@@ -27,12 +27,19 @@
                         <p class="mt-4 rounded-xl bg-slate-50 p-3 text-sm">Bila diterima: jasa <strong>{{ Fungsi::rupiah($rincian['jasa']) }}</strong>, pokok <strong>{{ Fungsi::rupiah($rincian['pokok']) }}</strong>@if ($rincian['lebih']), kelebihan <strong>{{ Fungsi::rupiah($rincian['lebih']) }}</strong>@endif.</p>
                     @endif
                     @if ($lihat->status === 'Ditolak')<p class="mt-4 rounded-xl bg-inti-50 p-3 text-sm text-inti-700">Alasan: {{ $lihat->alasan_tolak }}</p>@endif
-                    @if ($lihat->jurnal)<p class="mt-4 text-sm">Jurnal: <span class="font-mono">{{ $lihat->jurnal->nobukti }}</span></p>@endif
+                    @if ($lihat->jurnal)
+                        <dl class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-sm">
+                            <div><dt class="text-slate-500">No Bukti</dt><dd class="font-mono">{{ $lihat->jurnal->nobukti }}</dd></div>
+                            <div><dt class="text-slate-500">Kode Rekening</dt><dd>{{ \App\Models\Akun::rekening(Fungsi::rekeningJurnal($lihat->jurnal)) ?: '–' }}</dd></div>
+                            <div class="col-span-2"><dt class="text-slate-500">Waktu entry</dt><dd>{{ Fungsi::dientry($lihat->jurnal->tglUpdate, $lihat->jurnal->updated) }}</dd></div>
+                        </dl>
+                    @endif
 
                     @if ($ops && $lihat->status === 'Menunggu')
                         <div class="mt-6 space-y-4">
                             <form method="POST" action="{{ route('verifikasi.terima', $lihat) }}" data-judul="Terima konfirmasi ini?" data-konfirmasi="Pembayaran akan langsung dicatat sebagai jurnal angsuran. Pastikan dana sudah masuk di mutasi rekening." class="flex flex-wrap items-end gap-3" x-data="{ kirim: false }" x-on:submit="kirim = true">
                                 @csrf
+                                <x-field name="kode_rekening" label="Kode Rekening" jenis="select" wajib :kosong="false" :value="config('tjsl.bank_utama')" :opsi="$pilihanRekening" class="min-w-64 flex-1" />
                                 <x-tombol type="submit" varian="sukses" ikon="centang" x-bind:disabled="kirim">Terima & catat cicilan</x-tombol>
                             </form>
                             <form method="POST" action="{{ route('verifikasi.tolak', $lihat) }}" data-bahaya data-judul="Tolak konfirmasi ini?" data-konfirmasi="Mitra akan melihat alasan penolakan di portal." class="flex flex-wrap items-end gap-3">
@@ -59,21 +66,21 @@
     <x-kartu rapat>
         <div class="overflow-x-auto">
             <table class="tabel">
-                <thead><tr><th>Dikirim</th><th>NK</th><th>Mitra</th><th>Angsuran ke</th><th>Tgl bayar</th><th class="angka">Jumlah</th><th>Status</th><th class="aksi">Aksi</th></tr></thead>
+                <thead><tr><th>Dikirim</th><th>NK</th><th>Mitra</th><th>Cicilan Bulan</th><th>Tgl bayar</th><th class="angka">Jumlah</th><th>Status</th><th class="aksi">Aksi</th></tr></thead>
                 <tbody>
                     @forelse ($daftarKonfirmasi as $k)
                         <tr @class(['bg-navy-50/60' => $lihat?->id === $k->id])>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($k->created_at, 'd M Y H:i') }}</td>
                             <td class="font-semibold">{{ $k->pengguna?->no_kontrak }}</td>
                             <td>{{ $k->pengguna?->kontrak?->nama_peminjam }}</td>
-                            <td>{{ $k->angsuran_ke ?? '–' }}</td>
+                            <td class="whitespace-nowrap">{{ Fungsi::bulanCicilan($k->pengguna?->kontrak, $k->angsuran_ke, 'M Y') ?? '–' }}</td>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($k->tanggal_bayar) }}</td>
                             <td class="angka font-semibold">{{ Fungsi::angka($k->jumlah) }}</td>
                             <td><x-status :nilai="$k->status" /></td>
                             <td class="aksi"><x-tombol :href="route('verifikasi', ['status' => $status, 'lihat' => $k->id])" varian="sekunder" kecil>{{ $k->status === 'Menunggu' && $ops ? 'Periksa' : 'Lihat' }}</x-tombol></td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="py-10 text-center text-slate-500">Tidak ada konfirmasi berstatus {{ $status }}.</td></tr>
+                        <tr><td colspan="8" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Tidak ada konfirmasi berstatus {{ $status }}.</x-kosong></td></tr>
                     @endforelse
                 </tbody>
             </table>

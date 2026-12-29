@@ -17,6 +17,9 @@ class DataPkbl
     /** Data pkbl diambil per awal Juli 2024; kolom setelah bulan ini hanya cadangan, bukan data. */
     private const AKHIR = 202406;
 
+    /** Selisih pembulatan data lama yang masih dianggap seimbang (Rp10, dalam sen). */
+    private const PEMBULATAN = 1000;
+
     public static function ada(string $tabel): bool
     {
         static $hasil = [];
@@ -159,85 +162,56 @@ class DataPkbl
         return [self::BULAN[$bulan - 1].$yy, 'sd'.self::BULAN[$bulan - 1].$yy, 'des'.$lalu];
     }
 
-    /**
-     * Susun baris tabel dari daftar: ['judul'|'subjudul', teks] atau ['', 'jumlah' atau 'total', id...].
-     *
-     * @return array<int, array{gaya:?string, nama:string, nilai:array<int, int>, no:?int}>
-     */
-    private static function susun(\Illuminate\Support\Collection $data, string $kolomNama, array $susunan, array $kolom): array
+    /** Baris laporan lama per kunci susunan LaporanSistem: kunci => id baris (beberapa id dijumlahkan). */
+    private static function nilai(\Illuminate\Support\Collection $data, array $peta, array $kolom): \Closure
     {
-        $hasil = [];
-        $no = 0;
-        foreach ($susunan as [$gaya, $isi]) {
-            if (in_array($gaya, ['judul', 'subjudul'], true)) {
-                $hasil[] = ['gaya' => $gaya, 'nama' => $isi, 'nilai' => [], 'no' => null];
-                $no = 0;
-                continue;
-            }
-            foreach ((array) $isi as $id) {
-                if (! $baris = $data->get($id)) {
-                    continue;
-                }
-                $hasil[] = ['gaya' => $gaya ?: null, 'nama' => self::rapikan($baris->{$kolomNama}),
-                    'nilai' => array_map(fn ($k) => self::sen($baris, $k), $kolom), 'no' => $gaya ? null : ++$no];
-            }
-        }
-
-        return $hasil;
+        return fn (string $kunci) => array_map(fn ($k) => array_sum(array_map(fn ($id) => self::sen($data->get($id), $k), (array) ($peta[$kunci] ?? []))), $kolom);
     }
 
     public static function posisi(int $tahun, int $bulan): array
     {
-        $data = self::baris('neraca', $tahun);
         [$kini, , $lalu] = self::kolom($tahun, $bulan);
-        $tidakLancar = $data->has(26) ? [['subjudul', 'Aset Tidak Lancar'], ['', 26], ['jumlah', 27]] : [];
-
-        return self::susun($data, 'nama_akun', [
-            ['judul', 'ASET'],
-            ['subjudul', 'Aset Lancar'], ['', [1, 2, 3, 4]], ['jumlah', 5],
-            ['subjudul', 'Aset Tetap Bersih'], ['', [7, 8]], ['jumlah', 9],
-            ...$tidakLancar,
-            ['subjudul', 'Aset Lain-lain'], ['', [11, 12]], ['jumlah', 13],
-            ['total', 14],
-            ['judul', 'LIABILITAS DAN ASET NETO'],
-            ['subjudul', 'LIABILITAS'], ['', [17, 18, 19]], ['jumlah', 20],
-            ['subjudul', 'ASET NETO'], ['', [22, 23]], ['jumlah', 24],
-            ['total', 25],
+        $n = self::nilai(self::baris('neraca', $tahun), [
+            'kas' => 1, 'bank' => 2, 'piutang' => 3, 'alokasi' => 4, 'inventaris' => 7, 'penyusutan' => 8, 'bermasalah' => 11, 'alokasi_bermasalah' => 12, 'bri' => 26,
+            'kelebihan' => 17, 'belum' => 18, 'panjang' => 19, 'terikat' => 22, 'tidak_terikat' => 23,
+            'j_lancar' => 5, 'j_tetap' => 9, 'j_lain' => [13, 27], 'j_aset' => 14, 'j_liabilitas' => 20, 'j_neto' => 24, 'j_pasiva' => 25,
         ], [$kini, $lalu]);
+
+        return LaporanSistem::susunPosisi($n, [], ['lancar' => $n('j_lancar'), 'tetap' => $n('j_tetap'), 'lain' => $n('j_lain'), 'aset' => $n('j_aset'),
+            'liabilitas' => $n('j_liabilitas'), 'neto' => $n('j_neto'), 'pasiva' => $n('j_pasiva')]);
     }
 
     public static function aktivitas(int $tahun, int $bulan): array
     {
         [$kini, $sd, $lalu] = self::kolom($tahun, $bulan);
-
-        return self::susun(self::baris('perubahanasetnetotidakterikat', $tahun), 'keterangan', [
-            ['jumlah', [29, 30]], ['total', 28],
-            ['judul', 'PERUBAHAN ASET NETO TIDAK TERIKAT'],
-            ['subjudul', 'PENDAPATAN'], ['', [1, 2, 3, 4]], ['jumlah', 5],
-            ['subjudul', 'ALOKASI BUMN PEDULI DAN ASET NETO YANG BERAKHIR'], ['', [6, 7, 8]], ['jumlah', [9, 10]],
-            ['subjudul', 'BEBAN'], ['', [12, 13, 14, 15, 16, 17, 18]], ['jumlah', 19], ['total', 20],
-            ['judul', 'PERUBAHAN ASET NETO TERIKAT TEMPORER'], ['', [22, 23]], ['jumlah', 24],
-            ['judul', 'PERUBAHAN ASET NETO TERIKAT PERMANEN'], ['', 26], ['jumlah', 27],
+        $n = self::nilai(self::baris('perubahanasetnetotidakterikat', $tahun), [
+            'jasa' => 1, 'bunga' => 2, 'lain' => [3, 4], 'peduli' => 6, 'pemenuhan' => 7, 'waktu' => 8,
+            'kemitraan' => 12, 'lingkungan' => 13, 'umum' => 14, 'penyusutan' => 15, 'pemeliharaan' => 16, 'penyisihan' => 17, 'beban_lain' => 18,
+            'terbebaskan' => 22, 'penyisihan_peduli' => 23, 'sumbangan' => 26, 'awal' => 29, 'akhir' => 30,
+            'j_pendapatan' => 5, 'j_alokasi' => 9, 'j_semua' => 10, 'j_beban' => 19, 'j_tidak_terikat' => 20, 'j_temporer' => 24, 'j_permanen' => 27, 'j_kenaikan' => 28,
         ], [$kini, $sd, 'sd'.$lalu]);
+
+        return LaporanSistem::susunAktivitas($n, ['beban' => array_filter($n('beban_lain')) ? [['Beban dan Pengeluaran lainnya', $n('beban_lain')]] : []], [
+            'pendapatan' => $n('j_pendapatan'), 'alokasi' => $n('j_alokasi'), 'jumlah_pendapatan' => $n('j_semua'), 'beban' => $n('j_beban'), 'tidak_terikat' => $n('j_tidak_terikat'),
+            'temporer' => $n('j_temporer'), 'permanen' => $n('j_permanen'), 'kenaikan' => $n('j_kenaikan'),
+        ]);
     }
 
     public static function arusKas(int $tahun, int $bulan): array
     {
         $data = self::baris('aktivitasoperasikasditerima', $tahun);
         [$kini, $sd, $lalu] = self::kolom($tahun, $bulan);
-        $cari = fn (string $teks) => $data->filter(fn ($b) => str_contains($b->keterangan, $teks))->keys()->all();
-        $operasi = $cari('AKTIVITAS OPERASI')[0] ?? 0;
-
-        return self::susun($data, 'keterangan', [
-            ['jumlah', [...$cari('PADA AWAL TAHUN'), ...$cari('PADA AKHIR TAHUN')]],
-            ['judul', 'I. AKTIVITAS OPERASI'],
-            ['subjudul', 'KAS DITERIMA DARI'], ['', [2, 3, 4, 5, 6]],
-            ['subjudul', 'KAS DIKELUARKAN UNTUK'], ['', $data->keys()->filter(fn ($id) => $id >= 9 && $id < $operasi)->values()->all()],
-            ['jumlah', $operasi],
-            ['judul', 'II. AKTIVITAS INVESTASI'],
-            ['subjudul', 'KAS DIKELUARKAN UNTUK'], ['', $cari('Pembelian Aktiva Tetap')], ['jumlah', $cari('AKTIVITAS INVESTASI')],
-            ['total', $cari('KENAIKAN')],
+        // Nomor baris tabel 2022 dan 2023 berbeda, jadi dicari dari keterangannya
+        $cari = fn (string $teks) => $data->filter(fn ($b) => str_contains(mb_strtolower($b->keterangan), mb_strtolower($teks)))->keys()->all();
+        $n = self::nilai($data, [
+            'pengembalian' => $cari('Pengembalian Pinjaman'), 'belum' => $cari('Belum Teridentifikasi'), 'jasa' => $cari('Jasa Administrasi'), 'giro' => $cari('Jasa Giro'), 'lain' => $cari('Pendapatan lain-lain'),
+            'penyaluran' => $cari('Penyaluran Pinjaman'), 'kemitraan' => $cari('Dana Pembinaan'), 'lingkungan' => $cari('Bina Lingkungan'), 'pembinaan' => $cari('Beban Pembinaan'), 'upah' => $cari('Upah Tenaga'),
+            'umum' => $cari('Administrasi dan Umum'), 'pemeliharaan' => $cari('Pemeliharaan'), 'bri' => $cari('Kerjasama BRI'), 'kelebihan' => $cari('Kelebihan Angsuran'), 'aktiva' => $cari('Pembelian Aktiva'),
+            'awal' => $cari('PADA AWAL TAHUN'), 'akhir' => $cari('PADA AKHIR TAHUN'), 'j_operasi' => $cari('UNTUK AKTIVITAS OPERASI'), 'j_investasi' => $cari('UNTUK AKTIVITAS INVESTASI'), 'j_kenaikan' => $cari('KENAIKAN'),
         ], [$kini, $sd, 'sd'.$lalu]);
+
+        return LaporanSistem::susunArusKas($n, ['keluar' => array_filter($n('kelebihan')) ? [['Pembayaran Kelebihan Angsuran', $n('kelebihan')]] : []],
+            ['operasi' => $n('j_operasi'), 'investasi' => $n('j_investasi'), 'kenaikan' => $n('j_kenaikan')]);
     }
 
     public static function calk(int $tahun, int $bulan): array
@@ -252,18 +226,58 @@ class DataPkbl
         })->values()->all();
     }
 
+    /** Baris induk tabel neracasaldo dan rentang id rincian akunnya. Liabilitas dan aset neto mulai dari id 53. */
+    private const INDUK_NS = [1 => [3, 52], 2 => [3, 52], 3 => [4, 7], 8 => [9, 9], 10 => [12, 28], 11 => [12, 19], 20 => [21, 28], 29 => [30, 37], 38 => [39, 46], 47 => [48, 48],
+        49 => [50, 50], 51 => [52, 52], 53 => [56, 80], 54 => [56, 57], 55 => [56, 57], 58 => [59, 80], 60 => [61, 67], 68 => [69, 69], 70 => [71, 78], 79 => [80, 80]];
+
+    /**
+     * Susunan sama dengan LaporanSistem::neracaSaldo(): saldo akhir tahun lalu, mutasi sejak Januari, dan saldo bulan ini.
+     * Kolom debet dan kredit di tabel PKBL sudah kumulatif sejak Januari, jadi tidak dijumlahkan lagi.
+     * Bila baris total PKBL tidak seimbang, totalnya dihitung dari rincian akun PKBL sendiri; dipakai hanya bila hasilnya seimbang.
+     */
     public static function neracaSaldo(int $tahun, int $bulan): array
     {
         $yy = substr((string) $tahun, -2);
         $b = self::BULAN[$bulan - 1].$yy;
-        $awal = $bulan === 1 ? 'des'.substr((string) ($tahun - 1), -2) : 'saldo'.self::BULAN[$bulan - 2].$yy;
+        $lalu = 'des'.substr((string) ($tahun - 1), -2);
+        $data = self::baris('neracasaldo', $tahun);
+        $asli = $data->map(fn ($r) => [self::sen($r, $lalu), self::sen($r, 'debet'.$b), self::sen($r, 'kredit'.$b), self::sen($r, 'saldo'.$b)])->all();
 
-        return self::baris('neracasaldo', $tahun)->map(function ($r) use ($b, $awal) {
+        // Penyaluran Kerjasama BRI tidak punya baris di tabel neracasaldo, tetapi tercatat di tabel neraca PKBL
+        $barisBri = self::baris('neraca', $tahun)->first(fn ($r) => str_contains((string) $r->nama_akun, 'Penyaluran Kerjasama BRI'));
+        $saldoBri = $barisBri ? self::sen($barisBri, $b) : 0;
+        $bri = [0, max($saldoBri, 0), max(-$saldoBri, 0), $saldoBri];
+
+        $hitung = $asli;
+        foreach (self::INDUK_NS as $id => [$dari, $sampai]) {
+            $hitung[$id] = [0, 0, 0, 0];
+            foreach ($data as $i => $r) {
+                if ($i >= $dari && $i <= $sampai && (int) $r->id_akun !== 0) {
+                    $hitung[$id] = array_map(fn ($x, $y) => $x + $y, $hitung[$id], $asli[$i]);
+                }
+            }
+            $hitung[$id][0] = $asli[$id][0] ?? 0; // saldo akhir tahun lalu: total PKBL sudah seimbang
+            if ($id <= 2) {
+                $hitung[$id] = array_map(fn ($x, $y) => $x + $y, $hitung[$id], $bri);
+            }
+        }
+        $beda = fn (array $n) => [($n[1][3] ?? 0) - ($n[53][3] ?? 0), ($n[1][1] ?? 0) + ($n[53][1] ?? 0) - ($n[1][2] ?? 0) - ($n[53][2] ?? 0)];
+        $seimbang = fn (array $n) => max(array_map('abs', $beda($n))) <= self::PEMBULATAN;
+        $dihitung = ! $seimbang($asli) && $seimbang($hitung);
+        $nilai = $dihitung ? $hitung : $asli;
+
+        $baris = [];
+        foreach ($data as $id => $r) {
             $induk = (int) $r->id_akun === 0;
+            if ($id === 47 && $dihitung && $saldoBri) {
+                $baris[] = ['induk' => true, 'korek' => '', 'nama' => 'Penyaluran Kerjasama BRI', 'nilai' => $bri];
+                $baris[] = ['induk' => false, 'korek' => '103080000', 'nama' => 'Penyaluran Kerjasama BRI', 'nilai' => $bri];
+            }
+            $baris[] = ['induk' => $induk, 'korek' => $induk ? '' : (string) $r->id_akun, 'nama' => self::rapikan($r->nama_akun), 'nilai' => $nilai[$id]];
+        }
 
-            return ['gaya' => $induk ? 'jumlah' : null, 'nama' => ($induk ? '' : $r->id_akun.' · ').self::rapikan($r->nama_akun),
-                'nilai' => [self::sen($r, $awal), self::sen($r, 'debet'.$b), self::sen($r, 'kredit'.$b), self::sen($r, 'saldo'.$b)], 'no' => null];
-        })->values()->all();
+        return ['baris' => $baris, 'tahun' => $tahun - 1, 'selisih' => $beda($nilai)[0], 'seimbang' => $seimbang($nilai),
+            'debet' => ($nilai[1][1] ?? 0) + ($nilai[53][1] ?? 0), 'kredit' => ($nilai[1][2] ?? 0) + ($nilai[53][2] ?? 0)];
     }
 
     /** Susunan data sama dengan Fungsi::laporanKinerja() supaya memakai template Kinerja yang sama. */
@@ -338,7 +352,7 @@ class DataPkbl
         }
 
         return 'Perlu dicek akuntansi: Alokasi Penyisihan Piutang Mitra Binaan di jurnal PKBL '.Fungsi::rupiah($jurnal).', sedangkan di tabel neraca PKBL per '
-            .Fungsi::tanggal($pkbl[1], 'F Y').' '.Fungsi::rupiah($pkbl[0]).'. Laporan ini memakai angka jurnal. Koreksinya lewat menu Penyisihan Piutang.';
+            .Fungsi::tanggal($pkbl[1], 'F Y').' '.Fungsi::rupiah($pkbl[0]).'. Laporan ini memakai angka jurnal. Koreksinya lewat input Jurnal Umum, jenis Penyisihan.';
     }
 
     /** Saldo per kategori kolektibilitas (sen) pada akhir satu bulan menurut PKBL; null bila bulannya tidak ada. @return array<string, int>|null */

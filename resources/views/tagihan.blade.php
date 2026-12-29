@@ -74,7 +74,7 @@
 </html>
 @elseif (isset($formCatat))
 <x-layouts.app judul="Catat Penagihan" :subjudul="$kontrak->no_kontrak.' · '.$kontrak->nama_peminjam.' · '.$kontrak->kabupaten">
-    <div class="mb-6"><x-tombol :href="route('tagihan')" varian="sekunder" ikon="kembali">Kembali ke daftar tunggakan</x-tombol></div>
+    <x-slot:aksi><x-tombol :href="route('tagihan')" varian="sekunder" ikon="kembali">Kembali ke daftar tunggakan</x-tombol></x-slot:aksi>
     <div class="grid gap-6 xl:grid-cols-3">
         <x-kartu judul="Catat penagihan" keterangan="Hasil menghubungi Mitra Binaan lewat WhatsApp, telepon, atau kunjungan" class="xl:col-span-2">
             <form method="POST" action="{{ route('tagihan.catat') }}" enctype="multipart/form-data" class="grid gap-4 md:grid-cols-2" data-judul="Simpan catatan penagihan?" data-konfirmasi="Catatan akan tampil di monitoring penagihan dan riwayat kartu piutang."
@@ -110,7 +110,7 @@
 </x-layouts.app>
 @else
 @php
-    $ops = auth()->user()->punyaPeran('Staf Operasional');
+    $ops = auth()->user()->punyaPeran('Unit TJSL');
     $aturan = config('tjsl.penagihan');
     $saran = fn ($bulan) => $bulan > $aturan['kunjungan_lebih_dari_bulan'] ? 'Kunjungan' : ($bulan >= $aturan['surat_mulai_bulan'] ? 'Surat tagih' : 'WhatsApp / telepon');
 @endphp
@@ -123,7 +123,7 @@
 
     @if ($tab === 'tunggakan')
         <x-kartu rapat>
-            <form method="GET" class="flex flex-wrap items-end gap-3 border-b border-slate-100 px-6 py-4">
+            <form method="GET" class="tj-filter">
                 <input type="hidden" name="tab" value="tunggakan">
                 <x-field name="cari" label="Cari NK / nama" :value="$filter['cari'] ?? null" class="w-48" />
                 <x-pilih-wilayah :provinsi="$filter['provinsi'] ?? null" :kabupaten="$filter['kabupaten'] ?? null" :wajib="false" kosong="Semua" />
@@ -144,7 +144,7 @@
                                 <a class="tautan" href="{{ route('kartu-piutang', ['kontrak' => $k->no_kontrak]) }}">{{ $k->no_kontrak }} · {{ $k->nama_peminjam }}</a>
                                 <x-status :nilai="$p['kolektibilitas']" />
                             </div>
-                            <p class="text-xs text-slate-500">{{ $k->kabupaten }}, {{ $k->provinsi }} · {{ $k->hp ?? 'tanpa telepon' }}</p>
+                            <p class="text-xs text-slate-500">{{ $k->kabupaten }}, {{ $k->provinsi }} · {{ Fungsi::telepon($k->hp) ?? 'tanpa telepon' }}</p>
                             <p class="mt-2 text-sm">Tunggakan <strong class="tabular-nums text-inti-700">{{ Fungsi::rupiah($p['tunggakan']) }}</strong> · {{ $p['bulan_tunggak'] }} bulan · telat {{ $p['telat'] }} hari</p>
                             <p class="text-xs text-slate-500">Saran tindakan: <strong>{{ $saran($p['bulan_tunggak']) }}</strong></p>
                         </div>
@@ -155,7 +155,7 @@
                                 @if ($terakhirKontak->hasil)<p class="text-xs text-slate-600">{{ $terakhirKontak->hasil }}</p>@endif
                                 @if ($terakhirKontak->janji_bayar)<p class="text-xs text-emerald-700">Janji bayar {{ Fungsi::tanggal($terakhirKontak->janji_bayar) }}</p>@endif
                             @else
-                                <p class="text-inti-700">Belum pernah dihubungi</p>
+                                <p class="text-slate-600">Belum pernah dihubungi</p>
                             @endif
                             <p class="mt-1 text-xs text-slate-500">Surat terakhir:
                                 @if ($suratTerakhir)<a class="tautan" href="{{ route('tagihan.cetak', $suratTerakhir) }}">{{ $suratTerakhir->nomor_surat }}</a> ({{ Fungsi::tanggal($suratTerakhir->tanggal) }})@else belum ada @endif
@@ -166,18 +166,18 @@
                                 <x-tombol :href="route('tagihan.form', $k)" varian="sekunder" kecil ikon="ubah">Catat penagihan</x-tombol>
                                 <form method="POST" action="{{ route('tagihan.surat') }}" data-judul="Terbitkan surat tagih?" data-konfirmasi="Surat tagih bernomor akan dibuat untuk {{ $k->nama_peminjam }} ({{ $k->no_kontrak }})." data-tombol="Ya, terbitkan" x-data="{ kirim: false }" x-on:submit="kirim = true">@csrf
                                     <input type="hidden" name="no_kontrak" value="{{ $k->no_kontrak }}"><input type="hidden" name="tanggal" value="{{ now()->toDateString() }}">
-                                    <x-tombol type="submit" varian="bahaya" kecil ikon="surat" x-bind:disabled="kirim">Terbitkan surat tagih</x-tombol>
+                                    <x-tombol type="submit" kecil ikon="surat" x-bind:disabled="kirim">Terbitkan surat tagih</x-tombol>
                                 </form>
                             @endif
                         </div>
                     </div>
                 @empty
-                    <p class="px-6 py-10 text-center text-slate-500">Tidak ada Mitra Binaan yang menunggak.</p>
+                    <x-kosong ikon="centang">Tidak ada Mitra Binaan yang menunggak.</x-kosong>
                 @endforelse
             </div>
         </x-kartu>
     @elseif ($tab === 'surat')
-        @php $opsSurat = auth()->user()->punyaPeran('Staf Operasional'); @endphp
+        @php $opsSurat = auth()->user()->punyaPeran('Unit TJSL'); @endphp
         <x-kartu rapat judul="Surat tagih yang diterbitkan">
             <div class="overflow-x-auto">
             <table class="tabel">
@@ -223,7 +223,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="10" class="py-10 text-center text-slate-500">Belum ada surat tagih yang diterbitkan.</td></tr>
+                        <tr><td colspan="10" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Belum ada surat tagih yang diterbitkan.</x-kosong></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -232,7 +232,7 @@
         </x-kartu>
     @else
         <x-kartu rapat judul="Riwayat penagihan">
-            <table class="tabel">
+            <div class="overflow-x-auto"><table class="tabel">
                 <thead><tr><th>Tanggal</th><th>Cara</th><th>NK</th><th>Mitra</th><th class="angka">Tunggakan</th><th>Hasil</th><th>Janji bayar</th><th>Petugas</th></tr></thead>
                 <tbody>
                     @forelse ($riwayat as $r)
@@ -247,10 +247,10 @@
                             <td class="text-xs text-slate-500">{{ $r->pembuat?->nama }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="py-10 text-center text-slate-500">Belum ada riwayat penagihan.</td></tr>
+                        <tr><td colspan="8" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Belum ada riwayat penagihan.</x-kosong></td></tr>
                     @endforelse
                 </tbody>
-            </table>
+            </table></div>
             <div class="px-6 py-4">{{ $riwayat->links() }}</div>
         </x-kartu>
         @if ($riwayatPkbl->isNotEmpty())

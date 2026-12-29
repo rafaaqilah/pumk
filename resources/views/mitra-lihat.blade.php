@@ -1,6 +1,6 @@
 @php
     use App\Support\Fungsi;
-    $ops = auth()->user()->punyaPeran('Staf Operasional');
+    $ops = auth()->user()->punyaPeran('Unit TJSL');
     $lokasi = trim(($m->kabupaten ?? '').', '.($m->provinsi ?? ''), ', ');
     $identitas = [
         ['ID Mitra (No. Kontrak)', $m->no_kontrak],
@@ -42,13 +42,13 @@
         }
     </style>
 
-    <div class="mb-6 flex flex-wrap items-center gap-3 print:hidden">
-        <x-tombol :href="route('mitra')" varian="sekunder" ikon="kembali">Kembali ke daftar Mitra Binaan</x-tombol>
+    <x-slot:aksi>
+        <x-tombol :href="route('mitra')" varian="sekunder" ikon="kembali">Kembali</x-tombol>
         <x-tombol type="button" ikon="cetak" onclick="window.print()">Cetak data mitra</x-tombol>
         @if ($ops)<x-tombol :href="route('mitra.edit', $m)" varian="sekunder">Ubah data mitra</x-tombol>@endif
         <x-tombol :href="route('kontrak.lihat', $m)" varian="sekunder">Detail kontrak</x-tombol>
         <x-tombol :href="route('kartu-piutang', ['kontrak' => $m->no_kontrak])" varian="sekunder">Kartu piutang</x-tombol>
-    </div>
+    </x-slot:aksi>
 
     <div class="ml-cetak-kartu overflow-hidden rounded-3xl bg-white shadow-sm" style="box-shadow: inset 0 0 0 1px #E2E8F0">
         <x-laporan.kop judul="Data Mitra Binaan" :periode="'Dicetak '.Fungsi::tanggal(now()).' · '.$m->no_kontrak" />

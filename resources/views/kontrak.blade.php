@@ -1,4 +1,4 @@
-@php use App\Support\Fungsi; $ops = auth()->user()->punyaPeran('Staf Operasional'); @endphp
+@php use App\Support\Fungsi; $ops = auth()->user()->punyaPeran('Unit TJSL'); @endphp
 <x-layouts.app judul="Kontrak" subjudul="Pembuatan kontrak dari proposal yang Diterima, ketentuan pinjaman, dan status penyaluran dana">
     @if (($halaman ?? 'daftar') === 'tambah' && $ops)
         @php
@@ -13,60 +13,26 @@
                 'pengajuan' => Fungsi::rupiah($p->nilai_pengajuan), 'disetujui' => Fungsi::rupiah($p->nilai_disetujui ?? $p->nilai_pengajuan), 'putus' => $p->tanggal_keputusan ? Fungsi::tanggal($p->tanggal_keputusan) : '–'];
             $tanggalSurvei = fn ($p) => \Illuminate\Support\Carbon::parse($p->tanggal_keputusan ?? $p->survei_max_tanggal ?? $p->tanggal)->toDateString();
         @endphp
-        <div class="mb-6"><x-tombol :href="route('kontrak')" varian="sekunder" ikon="kembali">Kembali ke daftar kontrak</x-tombol></div>
-        @php
-            $kolomLangkah = [
-                1 => ['id_proposal'],
-                2 => ['no_kontrak', 'nama_mitra', 'nama_usaha', 'sektor', 'provinsi', 'kabupaten', 'no_telp', 'no_ktp', 'alamat', 'alamat_usaha', 'mulai_usaha'],
-            ];
-            $langkahAwal = $dariProposal ? 2 : 1;
-            if ($errors->any()) {
-                $langkahAwal = 3;
-                foreach ([2, 1] as $n) {
-                    foreach ($kolomLangkah[$n] as $k) {
-                        if ($errors->has($k)) { $langkahAwal = $n; }
-                    }
-                }
-            }
-            $daftarLangkah = [1 => ['Proposal', ''], 2 => ['Data Mitra Binaan', ''], 3 => ['Ketentuan pinjaman', '']];
-        @endphp
+        <x-slot:aksi><x-tombol :href="route('kontrak')" varian="sekunder" ikon="kembali">Kembali ke daftar kontrak</x-tombol></x-slot:aksi>
         <section class="mb-6 rounded-3xl bg-kertas shadow-sm ring-1 ring-slate-200/70">
             <div class="border-b border-slate-100 px-6 py-4">
                 <h2 class="text-base font-semibold text-navy-800">Tambah kontrak</h2>
             </div>
             <form method="POST" action="{{ route('kontrak.simpan') }}" data-judul="Simpan kontrak?" data-konfirmasi="Nomor kontrak tidak bisa diubah setelah disimpan. Pastikan data mitra dan ketentuan pinjaman sudah benar."
                   x-data="{
-                      kirim: false, langkah: {{ $langkahAwal }}, terjauh: {{ $langkahAwal }},
+                      kirim: false,
                       pinjaman: {{ Js::from(old('pinjaman', $dariProposal ? Fungsi::angka($dariProposal->nilai_disetujui ?? $dariProposal->nilai_pengajuan) : '')) }},
                       persen: {{ Js::from(old('persen_jasa', '3')) }}, lama: {{ Js::from(old('lama_bulan', '24')) }},
                       pilihan: null,
                       jasa() { const p = keAngka(this.pinjaman), n = Math.max(1, +this.lama || 1), r = (+this.persen || 0) / 1200; if (!p || r <= 0) return 0; return Math.round((p * r / (1 - Math.pow(1 + r, -n))) * n - p); },
                       bacaPilihan() { const s = document.getElementById('f-id_proposal'); const o = s?.selectedOptions[0]; this.pilihan = o && o.dataset.ringkas ? JSON.parse(o.dataset.ringkas) : null; },
-                      sah(n) { let ok = true; this.$refs['l' + n].querySelectorAll('input, select, textarea').forEach((el) => { if (ok && el.willValidate && ! el.checkValidity()) ok = false; }); return ok; },
-                      ke(n) { if (n > this.langkah) { for (let i = this.langkah; i < n; i++) { if (! this.sah(i)) { this.langkah = i; return; } } } this.langkah = n; this.terjauh = Math.max(this.terjauh, n); window.scrollTo({ top: this.$root.offsetTop - 90, behavior: 'smooth' }); },
-                      pindahKeGalat(el) { for (const n of [1, 2, 3]) { if (this.$refs['l' + n]?.contains(el)) { this.langkah = n; break; } } }
                   }"
                   x-init="bacaPilihan(); document.getElementById('f-id_proposal')?.addEventListener('change', () => bacaPilihan())"
-                  x-on:invalid.capture="pindahKeGalat($event.target)"
                   x-on:submit="kirim = true">
                 @csrf
 
-                {{-- Penanda langkah --}}
-                <div class="rp-stepper">
-                    @foreach ($daftarLangkah as $n => [$judulL, $ketL])
-                        @if ($n > 1)<span class="rp-garis-step" x-bind:class="langkah >= {{ $n }} && 'terisi'"></span>@endif
-                        <button type="button" class="rp-step" x-on:click="ke({{ $n }})"
-                                x-bind:class="{ 'aktif': langkah === {{ $n }}, 'selesai': langkah > {{ $n }} }">
-                            <span class="rp-bulat"><span x-show="langkah <= {{ $n }}">{{ $n }}</span><span x-show="langkah > {{ $n }}" x-cloak>✓</span></span>
-                            <span class="rp-step-judul">{{ $judulL }}</span>
-                        </button>
-                    @endforeach
-                </div>
-
                 <div class="p-6">
-                    {{-- LANGKAH 1: proposal --}}
-                    <div x-ref="l1" x-show="langkah === 1">
-                        <div class="rp-kelompok">
+                    <x-form-bagian judul="Proposal">
                             <label for="f-id_proposal" class="mb-1.5 block text-sm font-medium text-slate-700">Proposal</label>
                             <select id="f-id_proposal" name="id_proposal" data-cari="Cari nomor, nama, wilayah…" data-isi-otomatis="#info-isi-proposal"
                                     data-hampa="Belum ada proposal berstatus Diterima. Catat keputusan dulu di menu Proposal."
@@ -92,45 +58,31 @@
                                     <div><dt class="rp-hitung-label">Nilai disetujui</dt><dd class="rp-hitung-nilai" x-text="pilihan.disetujui"></dd><dd class="rp-sub" x-text="'Diputuskan ' + pilihan.putus + ' · diajukan ' + pilihan.pengajuan"></dd></div>
                                 </dl>
                             </template>
-                        </div>
-                    </div>
+                    </x-form-bagian>
 
-                    {{-- LANGKAH 2: data mitra --}}
-                    <div x-ref="l2" x-show="langkah === 2" x-cloak>
+                    <x-form-bagian judul="Data Mitra Binaan">
                         <p x-show="pilihan" class="mb-4 rounded-xl px-4 py-2.5 text-sm" style="background:#ECFDF5; color:#065F46; box-shadow: inset 0 0 0 1px #A7F3D0">
                             Terisi dari proposal <strong x-text="pilihan?.nomor"></strong>
                         </p>
-                        <div class="rp-kelompok">
                             <div class="rp-grid rp-3">
                                 <x-field name="no_kontrak" label="Nomor kontrak" wajib />
                                 <x-field name="nama_mitra" label="Nama pemilik" wajib :value="$dariProposal?->nama" />
-                                <x-field name="nama_usaha" label="Nama usaha" :value="$dariProposal?->nama_usaha" />
+                                <x-field name="nama_usaha" label="Nama usaha" class="rp-penuh" :value="$dariProposal?->nama_usaha" />
                                 <x-field name="no_ktp" label="No. KTP" :value="$dariProposal?->no_ktp" inputmode="numeric" />
                                 <x-field name="no_telp" label="No. telepon / WhatsApp" :value="$dariProposal?->no_telp" />
                                 <x-field name="sektor" label="Sektor usaha" jenis="select" wajib :value="$dariProposal?->sektor" :opsi="array_combine(config('tjsl.sektor'), config('tjsl.sektor'))" />
-                            </div>
-                        </div>
-                        <div class="rp-kelompok">
-                            <div class="rp-grid rp-3">
-                                <x-pilih-wilayah :provinsi="$dariProposal?->provinsi" :kabupaten="$dariProposal?->kabupaten" />
                                 <x-field name="mulai_usaha" label="Mulai usaha" jenis="date" :max="now()->toDateString()" :value="$dariProposal?->survei?->first()?->mulai_usaha?->toDateString()" />
+                                <x-pilih-wilayah :provinsi="$dariProposal?->provinsi" :kabupaten="$dariProposal?->kabupaten" />
                                 <x-field name="alamat" label="Alamat rumah" :value="$dariProposal?->alamat" class="rp-penuh" />
                                 <x-field name="alamat_usaha" label="Alamat usaha" :value="$dariProposal?->alamat_usaha" class="rp-penuh" />
                             </div>
-                        </div>
-                    </div>
+                    </x-form-bagian>
 
-                    {{-- LANGKAH 3: ketentuan pinjaman --}}
-                    <div x-ref="l3" x-show="langkah === 3" x-cloak>
-                        <div class="rp-kelompok">
+                    <x-form-bagian judul="Ketentuan pinjaman">
                             <div class="rp-grid rp-3">
                                 <x-field name="tanggal_kontrak" label="Tanggal kontrak" jenis="date" wajib :value="now()->toDateString()" data-min-dari="#f-id_proposal" />
                                 <x-field name="mulai_cicil" label="Mulai cicil" jenis="date" wajib :value="now()->addMonth()->toDateString()" data-min-dari="#f-tanggal_kontrak" />
                                 <x-field name="no_briva" label="No. BRIVA" />
-                            </div>
-                        </div>
-                        <div class="rp-kelompok">
-                            <div class="rp-grid rp-3">
                                 <div>
                                     <label for="f-pinjaman" class="mb-1.5 block text-sm font-medium text-slate-700">Pinjaman pokok <span class="text-inti-600">*</span></label>
                                     <div class="uang-bungkus relative">
@@ -160,39 +112,46 @@
                                     <p class="rp-hitung-label">Jatuh tempo</p>
                                     <p class="rp-hitung-nilai" x-text="(() => { if (!mc) return '–'; const d = new Date(mc + 'T00:00:00'); const n = Math.max(1, +lama || 1); const t = new Date(d.getFullYear(), d.getMonth() + n - 1, 1); const akhir = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); t.setDate(Math.min(d.getDate(), akhir)); return t.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }); })()"></p></div>
                             </div>
-                        </div>
-                    </div>
+                    </x-form-bagian>
                 </div>
 
                 <div class="rp-kaki-step">
                     <x-tombol :href="route('kontrak')" varian="sekunder">Batal</x-tombol>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <x-tombol type="button" varian="sekunder" ikon="kembali" x-show="langkah > 1" x-on:click="ke(langkah - 1)">Sebelumnya</x-tombol>
-                        <x-tombol type="button" x-show="langkah < 3" x-on:click="ke(langkah + 1)">Lanjut</x-tombol>
-                        <x-tombol type="submit" ikon="centang" x-show="langkah === 3" x-bind:disabled="kirim">Simpan kontrak</x-tombol>
-                    </div>
+                    <x-tombol type="submit" ikon="centang" x-bind:disabled="kirim">Simpan kontrak</x-tombol>
                 </div>
             </form>
         </section>
     @elseif (($halaman ?? 'daftar') === 'form' && $ubah && $ops)
-        <div class="mb-6"><x-tombol :href="route('kontrak')" varian="sekunder" ikon="kembali">Kembali ke daftar kontrak</x-tombol></div>
+        <x-slot:aksi><x-tombol :href="route('kontrak')" varian="sekunder" ikon="kembali">Kembali ke daftar kontrak</x-tombol></x-slot:aksi>
         @php $sudahDisalurkan = in_array($ubah->no_kontrak, $disalurkan, true) || \App\Support\Fungsi::posisi($ubah, now()->toDateString())['disalurkan']; @endphp
         <x-kartu :judul="'Ubah kontrak '.$ubah->no_kontrak.' · '.$ubah->nama_peminjam" :keterangan="$sudahDisalurkan ? 'Dana sudah disalurkan: nilai pinjaman dikunci. Mulai cicil dan lama dapat diubah untuk restrukturisasi.' : 'Jasa dan angsuran per bulan dihitung ulang otomatis.'" class="mb-6">
-            <form method="POST" action="{{ route('kontrak.ubah', $ubah) }}" class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <form method="POST" action="{{ route('kontrak.ubah', $ubah) }}">
                 @csrf @method('PUT')
-                <x-field name="tanggal_kontrak" label="Tanggal kontrak" jenis="date" wajib :value="$ubah->tglkontrak->toDateString()" />
-                <x-field name="mulai_cicil" label="Mulai cicil" jenis="date" wajib :value="$ubah->startcicil->toDateString()" data-min-dari="#f-tanggal_kontrak" />
-                <x-field name="pinjaman" label="Pinjaman pokok" jenis="uang" wajib :value="$ubah->pinjpokok" :readonly="$sudahDisalurkan" />
-                <x-field name="persen_jasa" label="Jasa (%/thn)" jenis="number" step="1" wajib :value="$ubah->jasa" />
-                <x-field name="lama_bulan" label="Lama (bulan)" jenis="number" wajib :value="$ubah->lama_pinjam" />
-                <div><span class="mb-1.5 block text-sm font-medium text-slate-700">Jasa sudah dibayar</span><p class="rp-tetap">{{ Fungsi::rupiah($ubah->angjasa) }}</p></div>
                 @php $realisasiOtomatis = $ubah->penyaluran?->tanggal; @endphp
-                <x-field name="tanggal_realisasi" label="Tanggal realisasi" jenis="date" :max="now()->toDateString()" :value="$ubah->tanggal_realisasi?->toDateString()"
-                         hint="{{ $realisasiOtomatis ? 'Kosongkan = otomatis '.Fungsi::tanggal($realisasiOtomatis).' (tanggal penyaluran)' : 'Kosongkan = otomatis dari tanggal penyaluran dana' }}" />
-                <x-field name="no_briva" label="No. BRIVA" :value="$ubah->VA" />
-                <x-field name="status" label="Status" jenis="select" wajib :kosong="false" :value="$ubah->status" :opsi="array_combine(\App\Http\Controllers\KontrakController::STATUS, \App\Http\Controllers\KontrakController::STATUS)" />
-                <x-field name="catatan" label="Catatan" jenis="textarea" baris="2" :value="$ubah->catatan" class="md:col-span-2 xl:col-span-4" />
-                <div class="flex justify-end gap-3 md:col-span-2 xl:col-span-4">
+                <x-form-bagian judul="Tanggal">
+                    <div class="rp-grid rp-3">
+                        <x-field name="tanggal_kontrak" label="Tanggal kontrak" jenis="date" wajib :value="$ubah->tglkontrak->toDateString()" />
+                        <x-field name="mulai_cicil" label="Mulai cicil" jenis="date" wajib :value="$ubah->startcicil->toDateString()" data-min-dari="#f-tanggal_kontrak" />
+                        <x-field name="tanggal_realisasi" label="Tanggal realisasi" class="rp-penuh" jenis="date" :max="now()->toDateString()" :value="$ubah->tanggal_realisasi?->toDateString()"
+                                 hint="{{ $realisasiOtomatis ? 'Kosongkan = otomatis '.Fungsi::tanggal($realisasiOtomatis).' (tanggal penyaluran)' : 'Kosongkan = otomatis dari tanggal penyaluran dana' }}" />
+                    </div>
+                </x-form-bagian>
+                <x-form-bagian judul="Ketentuan pinjaman">
+                    <div class="rp-grid rp-3">
+                        <x-field name="pinjaman" label="Pinjaman pokok" jenis="uang" wajib :value="$ubah->pinjpokok" :readonly="$sudahDisalurkan" />
+                        <x-field name="persen_jasa" label="Jasa (%/thn)" jenis="number" step="1" wajib :value="$ubah->jasa" />
+                        <x-field name="lama_bulan" label="Lama (bulan)" jenis="number" wajib :value="$ubah->lama_pinjam" />
+                        <div><span class="mb-1.5 block text-sm font-medium text-slate-700">Jasa sudah dibayar</span><p class="rp-tetap">{{ Fungsi::rupiah($ubah->angjasa) }}</p></div>
+                        <x-field name="no_briva" label="No. BRIVA" class="rp-penuh" :value="$ubah->VA" />
+                    </div>
+                </x-form-bagian>
+                <x-form-bagian judul="Status dan catatan">
+                    <div class="rp-grid rp-3">
+                        <x-field name="status" label="Status" jenis="select" class="rp-penuh" wajib :kosong="false" :value="$ubah->status" :opsi="array_combine(\App\Http\Controllers\KontrakController::STATUS, \App\Http\Controllers\KontrakController::STATUS)" />
+                        <x-field name="catatan" label="Catatan" jenis="textarea" baris="2" :value="$ubah->catatan" class="rp-penuh" />
+                    </div>
+                </x-form-bagian>
+                <div class="mt-6 flex justify-end gap-3">
                     <x-tombol :href="route('kontrak')" varian="sekunder">Batal</x-tombol>
                     <x-tombol type="submit" ikon="centang">Simpan kontrak</x-tombol>
                 </div>
@@ -201,19 +160,19 @@
     @else
 
     @if ($ops)
-        <div class="mb-6 flex flex-wrap items-center gap-3">
-            <x-tombol :href="route('kontrak.tambah')" ikon="tambah">Tambah kontrak</x-tombol>
+        <x-slot:aksi><x-tombol :href="route('kontrak.tambah')" ikon="tambah">Tambah kontrak</x-tombol></x-slot:aksi>
             @if ($proposalLayak->isNotEmpty())
+        <div class="mb-6 flex flex-wrap items-center gap-3">
                 <span class="text-sm text-slate-500">Proposal Diterima belum dibuat kontrak:</span>
                 @foreach ($proposalLayak as $p)
                     <a href="{{ route('kontrak.tambah', ['proposal' => $p->id]) }}" class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100">{{ $p->nomor }} · {{ $p->nama }}</a>
                 @endforeach
-            @endif
         </div>
+            @endif
     @endif
 
     <x-kartu rapat>
-        <form method="GET" class="flex flex-wrap items-end gap-3 border-b border-slate-100 px-6 py-4">
+        <form method="GET" class="tj-filter">
             <x-field name="cari" label="Cari" :value="$filter['cari'] ?? null" placeholder="No kontrak atau nama" class="w-60" />
             <x-field name="status" label="Status" jenis="select" kosong="Semua" :value="$filter['status'] ?? null" :opsi="array_combine(\App\Http\Controllers\KontrakController::STATUS, \App\Http\Controllers\KontrakController::STATUS)" class="w-40" />
             <x-field name="tahun" label="Tahun kontrak" jenis="number" :value="$filter['tahun'] ?? null" class="w-32" />
@@ -252,7 +211,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="py-10 text-center text-slate-500">Belum ada kontrak.</td></tr>
+                        <tr><td colspan="8" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Belum ada kontrak.</x-kosong></td></tr>
                     @endforelse
                 </tbody>
             </table>

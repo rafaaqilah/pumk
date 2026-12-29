@@ -1,13 +1,12 @@
-@php use App\Support\Fungsi; $ops = auth()->user()->punyaPeran('Staf Operasional'); @endphp
+@php use App\Support\Fungsi; $ops = auth()->user()->punyaPeran('Unit TJSL'); @endphp
 <x-layouts.app judul="Survei" subjudul="Hasil survei lapangan calon Mitra Binaan">
     @if (($halaman ?? 'daftar') === 'form')
-        <div class="mb-6"><x-tombol :href="route('survei')" varian="sekunder" ikon="kembali">Kembali ke riwayat survei</x-tombol></div>
+        <x-slot:aksi><x-tombol :href="route('survei')" varian="sekunder" ikon="kembali">Kembali ke riwayat survei</x-tombol></x-slot:aksi>
         @if ($proposalMenunggu->isEmpty())
-            <x-kartu judul="Entry hasil survei" class="mb-6"><p class="text-sm text-slate-500">Tidak ada proposal yang menunggu survei.</p></x-kartu>
+            <x-kartu judul="Entry hasil survei" class="mb-6"><x-kosong ikon="centang">Tidak ada proposal yang menunggu survei.<x-slot:aksi><x-tombol :href="route('proposal')" varian="sekunder">Lihat proposal</x-tombol></x-slot:aksi></x-kosong></x-kartu>
         @else
-            <x-wizard :action="route('survei.simpan')" judul="Entry hasil survei" :langkah="['Proposal & petugas', 'Hasil survei']" :batal="route('survei')" simpan="Simpan hasil survei"
-                      :kolom="[1 => ['id_proposal', 'tanggal', 'petugas', 'petugas_2'], 2 => ['mulai_usaha', 'nilai_rekomendasi', 'catatan']]">
-                <div x-ref="l1" x-show="langkah === 1">
+            <x-form-satu :action="route('survei.simpan')" judul="Entry hasil survei" :batal="route('survei')" simpan="Simpan hasil survei">
+                <x-form-bagian judul="Proposal dan petugas">
                     <div class="rp-grid">
                         <x-field name="id_proposal" label="Proposal" jenis="select" wajib :value="$pilihProposal" data-cari="Cari nomor, nama, wilayah…"
                             :opsi="$proposalMenunggu->mapWithKeys(fn ($p) => [$p->id => $p->nomor.' · '.$p->nama.' · '.$p->kabupaten.' · '.Fungsi::rupiah($p->nilai_pengajuan)])->all()"
@@ -33,15 +32,15 @@
                         @error('petugas_2')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
                     </div>
                     </div>
-                </div>
-                <div x-ref="l2" x-show="langkah === 2" x-cloak>
+                </x-form-bagian>
+                <x-form-bagian judul="Hasil survei">
                     <div class="rp-grid">
                         <x-field name="mulai_usaha" label="Mulai usaha" jenis="date" :max="now()->toDateString()" />
                         <x-field name="nilai_rekomendasi" label="Usulan pinjaman" jenis="uang" />
                         <x-field name="catatan" label="Catatan kondisi usaha" jenis="textarea" baris="3" class="rp-penuh" />
                     </div>
-                </div>
-            </x-wizard>
+                </x-form-bagian>
+            </x-form-satu>
         @endif
     @else
     @php
@@ -49,7 +48,9 @@
         $tabSurvei = ['survei' => ['Perlu disurvei', $perluSurvei->count()], 'keputusan' => ['Menunggu keputusan', $menungguKeputusan->count()], 'riwayat' => ['Riwayat survei', $daftarSurvei->total()]];
         $keTab = fn ($t) => route('survei', array_filter(['tab' => $t, 'cari' => $cari, 'tahun' => $tahun]));
     @endphp
-    @if ($ops)<x-tombol :href="route('survei.tambah')" ikon="tambah" class="mb-6">Entry hasil survei</x-tombol>@endif
+    @if ($ops)
+        <x-slot:aksi><x-tombol :href="route('survei.tambah')" ikon="tambah">Entry hasil survei</x-tombol></x-slot:aksi>
+    @endif
 
     <x-kartu rapat>
         <div class="flex flex-wrap items-end gap-2 border-b border-slate-100 px-6 pt-4">
@@ -63,7 +64,7 @@
                 </a>
             @endforeach
         </div>
-        <form method="GET" class="rp-filter border-b border-slate-100 px-6 py-4">
+        <form method="GET" class="tj-filter">
             <input type="hidden" name="tab" value="{{ $tab }}">
             <x-field name="cari" label="Cari" :value="$cari" placeholder="Nomor atau nama" class="w-56" />
             @if ($tab === 'riwayat')<x-field name="tahun" label="Tahun" jenis="number" :value="$tahun" class="w-28" />@endif
@@ -89,7 +90,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="py-10 text-center text-slate-500">Tidak ada proposal yang perlu disurvei.</td></tr>
+                            <tr><td colspan="5" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Tidak ada proposal yang perlu disurvei.</x-kosong></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -115,7 +116,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="py-10 text-center text-slate-500">Tidak ada proposal yang menunggu keputusan.</td></tr>
+                            <tr><td colspan="6" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Tidak ada proposal yang menunggu keputusan.</x-kosong></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -239,7 +240,7 @@
                             <td class="aksi"><a href="{{ route('proposal.lihat', $s->proposal) }}" class="tautan text-xs">Lihat</a></td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="py-10 text-center text-slate-500">Belum ada survei.</td></tr>
+                        <tr><td colspan="7" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Belum ada survei.</x-kosong></td></tr>
                     @endforelse
                     </tbody>
                 </table>

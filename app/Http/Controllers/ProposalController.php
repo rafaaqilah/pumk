@@ -15,7 +15,7 @@ use Illuminate\View\View;
  * Menu Proposal: entry proposal calon Mitra Binaan dan pencatatan keputusan seleksi.
  * Alur status: Menunggu Survei → Sudah Disurvei → Diterima / Ditolak.
  * Rekomendasi petugas survei hanya bahan pertimbangan; keputusan akhir dari Manager
- * (untuk sementara dicatat oleh Staf Operasional melalui "Catat Keputusan").
+ * (untuk sementara dicatat oleh Unit TJSL melalui "Catat Keputusan").
  */
 class ProposalController extends Controller
 {
@@ -215,7 +215,7 @@ class ProposalController extends Controller
             && $proposal->survei()->exists() && ! $proposal->kontrak()->exists();
     }
 
-    /** Form "Catat Keputusan" (keputusan Manager di luar sistem, dicatat Staf Operasional). */
+    /** Form "Catat Keputusan" (keputusan Manager di luar sistem, dicatat Unit TJSL). */
     public function keputusanForm(Request $request, Proposal $proposal): View|RedirectResponse
     {
         if (! $this->bolehDiputuskan($proposal)) {

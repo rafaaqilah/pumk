@@ -10,7 +10,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Menu Daftar Akun (COA): daftar akun dan penambahan/perubahan akun oleh Staf Akuntansi.
+ * Menu Daftar Akun (COA): daftar akun dan penambahan/perubahan akun oleh Unit TJSL.
  */
 class AkunController extends Controller
 {

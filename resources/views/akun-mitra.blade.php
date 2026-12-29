@@ -1,5 +1,5 @@
-@php $boleh = auth()->user()->punyaPeran('Staf Operasional', 'Admin'); @endphp
-<x-layouts.app judul="Akun Mitra Binaan" subjudul="Akun login Portal Mitra · username = nomor kontrak · kata sandi sementara diganti sendiri oleh mitra">
+@php $boleh = auth()->user()->punyaPeran('Unit TJSL', 'Admin'); @endphp
+<x-layouts.app judul="Akun Mitra Binaan" subjudul="Username = nomor kontrak. Kata sandi sementara tampil sampai mitra menggantinya sendiri.">
     @if (session('akun_baru'))
         {{-- Info akun tetap tampil sampai ditutup sendiri, tidak hilang otomatis --}}
         <div x-data="{ tampil: true, salin(teks, el) { navigator.clipboard?.writeText(teks); el.textContent = 'Tersalin'; setTimeout(() => el.textContent = 'Salin', 1500); } }" x-show="tampil"
@@ -29,19 +29,16 @@
             </div>
         </div>
     @endif
-    <div class="mb-6 flex flex-wrap items-center gap-3">
-        @if ($boleh && $belumPunya)
-            <form method="POST" action="{{ route('akun-mitra.semua') }}">@csrf<x-tombol type="submit" ikon="tambah">Buat akun untuk semua kontrak aktif ({{ $belumPunya }})</x-tombol></form>
-        @endif
-        <p class="text-xs text-slate-500">Username = nomor kontrak. Kata sandi sementara tampil di tabel sampai mitra menggantinya sendiri saat masuk pertama.</p>
-    </div>
+    @if ($boleh && $belumPunya)
+        <x-slot:aksi><form method="POST" action="{{ route('akun-mitra.semua') }}">@csrf<x-tombol type="submit" ikon="tambah">Buat akun untuk semua kontrak aktif ({{ $belumPunya }})</x-tombol></form></x-slot:aksi>
+    @endif
     @php
         $statusAkun = $filter['status'] ?? '';
         $kartuAkun = [
             ['', 'Semua mitra', $jumlahAkun['semua'], 'Seluruh nomor kontrak', ['#FFFFFF', '#1B2A6B', '#E2E8F0']],
             ['sudah', 'Sudah ada akun', $jumlahAkun['sudah'], 'Akun Portal Mitra sudah dibuat', ['#ECFDF5', '#047857', '#A7F3D0']],
             ['belum', 'Belum ada akun', $jumlahAkun['belum'], 'Perlu dibuatkan akun', ['#FFFBEB', '#B45309', '#FDE68A']],
-            ['nonaktif', 'Akun nonaktif', $jumlahAkun['nonaktif'], 'Tidak bisa masuk Portal Mitra', ['#FEF2F2', '#B91C1C', '#FECACA']],
+            ['nonaktif', 'Akun nonaktif', $jumlahAkun['nonaktif'], 'Tidak bisa masuk Portal Mitra', ['#F1F5F9', '#475569', '#CBD5E1']],
         ];
     @endphp
     <div class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -50,13 +47,13 @@
             <a href="{{ request()->fullUrlWithQuery(['status' => $nilai ?: null, 'page' => null]) }}" class="rp-kartu-ringkas"
                style="background: {{ $latar }}; box-shadow: inset 0 0 0 {{ $dipilih ? '2px '.$teks : '1px '.$garis }}">
                 <p class="rp-kr-label" style="color: {{ $teks }}">{{ $label }}</p>
-                <p class="rp-kr-nilai" style="color: {{ $teks }}">{{ $jml }}</p>
+                <p class="rp-kr-nilai" style="color: {{ $teks }}">{{ \App\Support\Fungsi::angka($jml * 100) }}</p>
                 <p class="rp-kr-ket">{{ $ket }}</p>
             </a>
         @endforeach
     </div>
     <x-kartu rapat>
-        <form method="GET" class="rp-filter border-b border-slate-100 px-6 py-4">
+        <form method="GET" class="tj-filter">
             <x-field name="cari" label="Cari NK / nama" :value="$filter['cari'] ?? null" class="w-56" />
             <x-field name="status" label="Status akun" jenis="select" kosong="Semua" :value="$filter['status'] ?? null" :opsi="['sudah' => 'Sudah ada akun', 'aktif' => 'Aktif', 'nonaktif' => 'Nonaktif', 'belum' => 'Belum ada akun']" class="w-48" />
             <x-tombol-filter />
@@ -68,7 +65,7 @@
                     @php $u = $k->pengguna; @endphp
                     <tr>
                         <td class="font-mono font-semibold">{{ $k->no_kontrak }}</td>
-                        <td><a href="{{ route('mitra.lihat', $k) }}" class="rp-utama hover:underline">{{ $k->nama_peminjam }}</a><p class="rp-sub">{{ $k->hp ?: '–' }}</p></td>
+                        <td><a href="{{ route('mitra.lihat', $k) }}" class="rp-utama hover:underline">{{ $k->nama_peminjam }}</a><p class="rp-sub">{{ \App\Support\Fungsi::telepon($k->hp) ?? '–' }}</p></td>
                         <td><x-status :nilai="$k->status" /></td>
                         <td>@if ($u)<x-status :nilai="$u->aktif ? 'Aktif' : 'Nonaktif'" />@else<x-status nilai="Belum">Belum ada akun</x-status>@endif</td>
                         <td class="text-xs">
@@ -86,7 +83,7 @@
                         <td class="aksi">
                             @if ($boleh)
                                 @if (! $u)
-                                    <form method="POST" action="{{ route('akun-mitra.buat', $k) }}">@csrf<x-tombol type="submit" kecil ikon="tambah">Buat akun</x-tombol></form>
+                                    <form method="POST" action="{{ route('akun-mitra.buat', $k) }}">@csrf<x-tombol type="submit" varian="sekunder" kecil ikon="tambah">Buat akun</x-tombol></form>
                                 @else
                                     <form method="POST" action="{{ route('akun-mitra.status', $u) }}" class="inline">@csrf @method('PUT')<button class="tautan text-xs">{{ $u->aktif ? 'Nonaktifkan' : 'Aktifkan' }}</button></form>
                                 @endif
@@ -94,7 +91,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="py-10 text-center text-slate-500">Tidak ada data.</td></tr>
+                    <tr><td colspan="6" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Tidak ada data.</x-kosong></td></tr>
                 @endforelse
             </tbody>
         </table>

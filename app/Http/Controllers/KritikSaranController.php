@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Menu Kritik & Saran: masukan dari Mitra Binaan dan tanggapan Staf Operasional.
+ * Menu Kritik & Saran: masukan dari Mitra Binaan dan tanggapan Unit TJSL.
  */
 class KritikSaranController extends Controller
 {
