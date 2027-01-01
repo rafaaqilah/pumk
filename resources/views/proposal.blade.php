@@ -32,6 +32,7 @@
                 <x-form-bagian judul="Usaha dan lokasi">
                     <div class="rp-grid">
                         <x-field name="nama_usaha" label="Nama usaha" :value="$ubah?->nama_usaha" />
+                        <x-field name="mulai_usaha" label="Mulai usaha" jenis="date" :max="now()->toDateString()" :value="$ubah?->mulai_usaha?->toDateString()" />
                         <x-field name="sektor" label="Sektor usaha" jenis="select" wajib :value="$ubah?->sektor" :opsi="array_combine(config('tjsl.sektor'), config('tjsl.sektor'))" />
                         <x-pilih-wilayah :provinsi="$ubah?->provinsi" :kabupaten="$ubah?->kabupaten" />
                         <x-field name="alamat_usaha" label="Alamat usaha" class="rp-penuh" :value="$ubah?->alamat_usaha" />

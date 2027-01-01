@@ -8,9 +8,9 @@
             <x-form-satu :action="route('survei.simpan')" judul="Entry hasil survei" :batal="route('survei')" simpan="Simpan hasil survei">
                 <x-form-bagian judul="Proposal dan petugas">
                     <div class="rp-grid">
-                        <x-field name="id_proposal" label="Proposal" jenis="select" wajib :value="$pilihProposal" data-cari="Cari nomor, nama, wilayah…"
+                        <x-field name="id_proposal" label="Proposal" jenis="select" wajib :value="$pilihProposal" data-cari="Cari nomor, nama, wilayah…" data-isi-otomatis="#info-mulai-usaha"
                             :opsi="$proposalMenunggu->mapWithKeys(fn ($p) => [$p->id => $p->nomor.' · '.$p->nama.' · '.$p->kabupaten.' · '.Fungsi::rupiah($p->nilai_pengajuan)])->all()"
-                            :data-opsi="$proposalMenunggu->mapWithKeys(fn ($p) => [$p->id => ['data-tanggal' => $p->tanggal->toDateString()]])->all()" />
+                            :data-opsi="$proposalMenunggu->mapWithKeys(fn ($p) => [$p->id => ['data-tanggal' => $p->tanggal->toDateString(), 'data-isi' => json_encode(['mulai_usaha' => $p->mulai_usaha?->toDateString() ?? ''])]])->all()" />
                         <x-field name="tanggal" label="Tanggal survei" jenis="date" wajib :value="now()->toDateString()" :max="now()->toDateString()" data-min-dari="#f-id_proposal" />
                     <div class="rp-penuh" x-data="{ dua: {{ old('petugas_2') ? 'true' : 'false' }} }">
                         <label for="f-petugas" class="mb-1.5 block text-sm font-medium text-slate-700">Petugas survei <span class="text-inti-600">*</span></label>
@@ -35,7 +35,7 @@
                 </x-form-bagian>
                 <x-form-bagian judul="Hasil survei">
                     <div class="rp-grid">
-                        <x-field name="mulai_usaha" label="Mulai usaha" jenis="date" :max="now()->toDateString()" />
+                        <x-field name="mulai_usaha" label="Mulai usaha" jenis="date" :max="now()->toDateString()" :value="$proposalMenunggu->firstWhere('id', $pilihProposal)?->mulai_usaha?->toDateString()" hint="Terisi dari proposal, ubah bila hasil survei berbeda" />
                         <x-field name="nilai_rekomendasi" label="Usulan pinjaman" jenis="uang" />
                         <x-field name="catatan" label="Catatan kondisi usaha" jenis="textarea" baris="3" class="rp-penuh" />
                     </div>

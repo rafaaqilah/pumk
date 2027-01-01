@@ -1070,8 +1070,9 @@ class Fungsi
     {
         if ($kontrak->id_proposal && ($proposal = Proposal::query()->find($kontrak->id_proposal))) {
             $proposal->update(collect(self::IDENTITAS)->mapWithKeys(fn ($kanan, $kiri) => [$kiri => in_array($kanan, ['provinsi', 'kabupaten', 'sektor'], true) ? $kontrak->{$kanan} : ($kontrak->{Mitra::ISIAN[$kanan]} ?: null)])->all());
-            if ($kontrak->mulai_usaha && ($survei = $proposal->survei()->orderByDesc('tanggal')->orderByDesc('id')->first())) {
-                $survei->update(['mulai_usaha' => $kontrak->mulai_usaha]);
+            if ($kontrak->mulai_usaha) {
+                $proposal->update(['mulai_usaha' => $kontrak->mulai_usaha]);
+                $proposal->survei()->orderByDesc('tanggal')->orderByDesc('id')->first()?->update(['mulai_usaha' => $kontrak->mulai_usaha]);
             }
         }
         User::query()->where('id_mitra', $kontrak->id)->update(['nama' => $kontrak->nama_peminjam]);
@@ -1080,11 +1081,16 @@ class Fungsi
     /** Setelah proposal yang sudah berkontrak diubah: samakan data Mitra Binaan (kontrak) dan nama akun Portal Mitra. */
     public static function samakanDariProposal(Proposal $proposal): void
     {
+        // Mulai usaha hanya disamakan bila diisi, supaya isian yang sudah ada tidak menjadi kosong
+        $mulaiUsaha = array_filter(['mulai_usaha' => $proposal->mulai_usaha?->toDateString()]);
+        if ($mulaiUsaha) {
+            $proposal->survei()->orderByDesc('tanggal')->orderByDesc('id')->first()?->update($mulaiUsaha);
+        }
         $kontrak = Mitra::query()->where('id_proposal', $proposal->id)->first();
         if (! $kontrak) {
             return;
         }
-        $kontrak->update(collect(self::IDENTITAS)->mapWithKeys(fn ($kanan, $kiri) => [$kanan => $proposal->{$kiri}])->all());
+        $kontrak->update(collect(self::IDENTITAS)->mapWithKeys(fn ($kanan, $kiri) => [$kanan => $proposal->{$kiri}])->all() + $mulaiUsaha);
         User::query()->where('id_mitra', $kontrak->id)->update(['nama' => $kontrak->nama_peminjam]);
     }
 

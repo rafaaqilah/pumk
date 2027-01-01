@@ -413,6 +413,36 @@ class AlurTjslTest extends TestCase
         $this->get("/kontrak/tambah?proposal={$proposal->id}")->assertOk()->assertSee('Calon Uji');
     }
 
+    public function test_mulai_usaha_diisi_di_proposal_dan_terbawa(): void
+    {
+        $this->actingAs($this->pengguna('ops01'));
+        $isi = ['tanggal' => now()->toDateString(), 'nama' => 'Calon Mulai', 'provinsi' => 'Banten', 'kabupaten' => 'Kab. Lebak',
+            'sektor' => 'Perdagangan', 'jenis' => 'Baru', 'nilai_pengajuan' => '15.000.000'];
+        $this->get('/proposal/tambah')->assertOk()->assertSee('name="mulai_usaha"', false);
+        $this->post('/proposal', $isi + ['mulai_usaha' => now()->addDay()->toDateString()])->assertSessionHasErrors('mulai_usaha');
+        $this->post('/proposal', $isi + ['mulai_usaha' => '2019-03-01'])->assertSessionHasNoErrors();
+        $p = Proposal::query()->where('nama', 'Calon Mulai')->firstOrFail();
+        $this->assertSame('2019-03-01', $p->mulai_usaha->toDateString());
+
+        // Terbawa ke survei; bila hasil survei berbeda, proposal ikut hasil survei
+        $this->get("/survei/tambah?proposal={$p->id}")->assertOk()->assertSee('value="2019-03-01"', false);
+        $survei = ['id_proposal' => $p->id, 'tanggal' => now()->toDateString(), 'petugas' => 'Petugas'];
+        $this->post('/survei', $survei)->assertSessionHasNoErrors();
+        $this->assertSame('2019-03-01', $p->survei()->latest('id')->first()->mulai_usaha->toDateString());
+        $this->post('/survei', $survei + ['mulai_usaha' => '2018-05-01'])->assertSessionHasNoErrors();
+        $this->assertSame('2018-05-01', $p->fresh()->mulai_usaha->toDateString());
+
+        $this->post("/proposal/{$p->id}/ubah", $isi + ['mulai_usaha' => '2017-01-01'])->assertSessionHasNoErrors();
+        $this->assertSame('2017-01-01', $p->survei()->latest('id')->first()->mulai_usaha->toDateString());
+        $p->update(['status' => 'Diterima', 'nilai_disetujui' => 15000000, 'tanggal_keputusan' => now()->toDateString()]);
+        $this->get("/kontrak/tambah?proposal={$p->id}")->assertOk()->assertSee('value="2017-01-01"', false);
+        $this->get("/proposal/{$p->id}/lihat")->assertOk()->assertSee('Mulai usaha');
+
+        // Boleh kosong
+        $this->post('/proposal', ['nama' => 'Tanpa Mulai'] + $isi)->assertSessionHasNoErrors();
+        $this->assertNull(Proposal::query()->where('nama', 'Tanpa Mulai')->firstOrFail()->mulai_usaha);
+    }
+
     public function test_jaminan_hanya_kembali_bila_lunas(): void
     {
         $this->actingAs($this->pengguna('ops01'));

@@ -6,7 +6,7 @@
                 'nama_mitra' => $p->nama, 'nama_usaha' => $p->nama_usaha, 'sektor' => $p->sektor,
                 'provinsi' => $p->provinsi, 'kabupaten' => $p->kabupaten, 'no_telp' => $p->no_telp,
                 'no_ktp' => $p->no_ktp, 'alamat' => $p->alamat, 'alamat_usaha' => $p->alamat_usaha,
-                'mulai_usaha' => $p->survei->first()?->mulai_usaha?->toDateString(),
+                'mulai_usaha' => ($p->mulai_usaha ?? $p->survei->first()?->mulai_usaha)?->toDateString(),
                 'pinjaman' => Fungsi::angka($p->nilai_disetujui ?? $p->nilai_pengajuan),
             ];
             $ringkasProposal = fn ($p) => ['nomor' => $p->nomor, 'nama' => $p->nama, 'usaha' => $p->nama_usaha ?: '–', 'wilayah' => $p->kabupaten.', '.$p->provinsi, 'sektor' => $p->sektor,
@@ -71,7 +71,7 @@
                                 <x-field name="no_ktp" label="No. KTP" :value="$dariProposal?->no_ktp" inputmode="numeric" />
                                 <x-field name="no_telp" label="No. telepon / WhatsApp" :value="$dariProposal?->no_telp" />
                                 <x-field name="sektor" label="Sektor usaha" jenis="select" wajib :value="$dariProposal?->sektor" :opsi="array_combine(config('tjsl.sektor'), config('tjsl.sektor'))" />
-                                <x-field name="mulai_usaha" label="Mulai usaha" jenis="date" :max="now()->toDateString()" :value="$dariProposal?->survei?->first()?->mulai_usaha?->toDateString()" />
+                                <x-field name="mulai_usaha" label="Mulai usaha" jenis="date" :max="now()->toDateString()" :value="($dariProposal?->mulai_usaha ?? $dariProposal?->survei?->first()?->mulai_usaha)?->toDateString()" />
                                 <x-pilih-wilayah :provinsi="$dariProposal?->provinsi" :kabupaten="$dariProposal?->kabupaten" />
                                 <x-field name="alamat" label="Alamat rumah" :value="$dariProposal?->alamat" class="rp-penuh" />
                                 <x-field name="alamat_usaha" label="Alamat usaha" :value="$dariProposal?->alamat_usaha" class="rp-penuh" />

@@ -204,13 +204,13 @@ class Proposal extends Model
     protected $table = 'proposal_mitra';
 
     protected $fillable = [
-        'nomor', 'tanggal', 'nama', 'nama_usaha', 'no_ktp', 'no_telp', 'alamat', 'alamat_usaha', 'provinsi', 'kabupaten',
+        'nomor', 'tanggal', 'nama', 'nama_usaha', 'mulai_usaha', 'no_ktp', 'no_telp', 'alamat', 'alamat_usaha', 'provinsi', 'kabupaten',
         'sektor', 'jenis', 'nilai_pengajuan', 'status', 'tanggal_keputusan', 'nilai_disetujui', 'catatan_kelayakan', 'dinilai_oleh',
     ];
 
     protected function casts(): array
     {
-        return ['tanggal' => 'date', 'tanggal_keputusan' => 'date', 'nilai_pengajuan' => 'decimal:2', 'nilai_disetujui' => 'decimal:2'];
+        return ['tanggal' => 'date', 'mulai_usaha' => 'date', 'tanggal_keputusan' => 'date', 'nilai_pengajuan' => 'decimal:2', 'nilai_disetujui' => 'decimal:2'];
     }
 
     public function penilai(): BelongsTo

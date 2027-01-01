@@ -126,6 +126,7 @@ class ProposalController extends Controller
             'tanggal' => ['required', 'date', 'before_or_equal:today', Mitra::setelahPkbl()],
             'nama' => ['required', 'string', 'max:100'],
             'nama_usaha' => ['nullable', 'string', 'max:150'],
+            'mulai_usaha' => ['nullable', 'date', 'before_or_equal:today'],
             'no_ktp' => ['nullable', 'digits_between:8,20'],
             'no_telp' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
             'alamat' => ['nullable', 'string', 'max:255'],
@@ -135,7 +136,10 @@ class ProposalController extends Controller
             'sektor' => ['required', Rule::in(config('tjsl.sektor'))],
             'jenis' => ['required', Rule::in(['Baru', 'Lanjutan'])],
             'nilai_pengajuan' => ['required', 'string', 'max:30'],
-        ], ['kabupaten.in' => 'Kabupaten/kota tidak sesuai provinsi yang dipilih.']);
+        ], [
+            'kabupaten.in' => 'Kabupaten/kota tidak sesuai provinsi yang dipilih.',
+            'mulai_usaha.before_or_equal' => 'Tanggal mulai usaha tidak boleh melewati hari ini.',
+        ]);
     }
 
     /** Periksa nilai pengajuan (lebih dari nol, tidak melebihi batas). Mengembalikan sen atau pesan galat. */

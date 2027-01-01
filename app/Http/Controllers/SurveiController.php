@@ -98,12 +98,14 @@ class SurveiController extends Controller
         }
 
         $proposal = DB::transaction(function () use ($data) {
+            $proposal = Proposal::query()->lockForUpdate()->findOrFail($data['id_proposal']);
+            $mulaiUsaha = $data['mulai_usaha'] ?? $proposal->mulai_usaha?->toDateString();
             Survei::create(array_merge($data, [
+                'mulai_usaha' => $mulaiUsaha,
                 'nilai_rekomendasi' => ! empty($data['nilai_rekomendasi']) ? Fungsi::desimal(Fungsi::sen($data['nilai_rekomendasi'])) : null,
             ]));
-            $proposal = Proposal::query()->lockForUpdate()->findOrFail($data['id_proposal']);
-            // Setelah survei, proposal masuk tab "Menunggu keputusan" di menu Survei.
-            $proposal->update(['status' => 'Disurvei']);
+            // Setelah survei, proposal masuk tab "Menunggu keputusan" di menu Survei. Mulai usaha mengikuti hasil survei.
+            $proposal->update(['status' => 'Disurvei', 'mulai_usaha' => $mulaiUsaha]);
 
             return $proposal;
         });

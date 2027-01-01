@@ -54,7 +54,7 @@
                 @foreach ([
                     ['No. proposal', $p->nomor], ['Tanggal terima', Fungsi::tanggal($p->tanggal)], ['Jenis', $p->jenis], ['Jumlah pengajuan', Fungsi::rupiah($p->nilai_pengajuan)],
                     ['Nama pemohon', $p->nama], ['No. KTP', $p->no_ktp ?: '–'], ['No. telepon', $p->no_telp ?: '–'], ['Alamat rumah', $p->alamat ?: '–'],
-                    ['Nama usaha', $p->nama_usaha ?: '–'], ['Sektor usaha', $p->sektor ?: '–'], ['Lokasi', trim($p->kabupaten.', '.$p->provinsi, ', ')], ['Alamat usaha', $p->alamat_usaha ?: '–'],
+                    ['Nama usaha', $p->nama_usaha ?: '–'], ['Mulai usaha', $p->mulai_usaha ? Fungsi::tanggal($p->mulai_usaha) : '–'], ['Sektor usaha', $p->sektor ?: '–'], ['Lokasi', trim($p->kabupaten.', '.$p->provinsi, ', ')], ['Alamat usaha', $p->alamat_usaha ?: '–'],
                 ] as [$lbl, $isi])
                     <div class="flex justify-between gap-4 border-b border-slate-100 py-2"><dt class="text-slate-500">{{ $lbl }}</dt><dd class="text-right font-medium text-slate-800">{{ $isi }}</dd></div>
                 @endforeach
