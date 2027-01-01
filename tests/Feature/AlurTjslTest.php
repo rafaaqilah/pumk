@@ -477,6 +477,7 @@ class AlurTjslTest extends TestCase
         $this->get('/penyaluran/tambah')->assertOk()->assertSee('name="no_rekening_tujuan"', false);
         $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('survei', 'nilai_rekomendasi'));
         $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumns('jaminan', ['nomor_dokumen']));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('penyaluran_dana') && ! \Illuminate\Support\Facades\Schema::hasTable('penyaluran'));
         $this->get('/mitra-binaan/6001/lihat')->assertOk()->assertSee('BPKB Motor Uji');
         $this->get('/kartu-piutang?kontrak=6001')->assertOk();
     }

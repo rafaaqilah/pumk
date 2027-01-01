@@ -252,10 +252,10 @@ class Fungsi
         $setelah = array_filter(self::setoran($tanggal, null), fn ($s) => $s['pokok'] || $s['jasa'] || $s['lebih']);
         $kosongDiMitra = fn (Mitra $k) => $k->status === 'Lunas' && $k->angpokok < $k->pinjpokok; // LUNAS, tetapi angsurannya hanya ada di kartu
         $sampai = $daftar->contains(fn ($k) => isset($setelah[$k->no_kontrak]) || $kosongDiMitra($k)) ? self::setoran(null, $tanggal) : [];
-        $salur = DB::table('penyaluran')->join('mitra', 'mitra.id', '=', 'penyaluran.id_mitra')
-            ->whereRaw('COALESCE(penyaluran.tanggal, mitra.tglkontrak) <= ?', [$tanggal]) // tanggal penyaluran data lama tidak tercatat
-            ->where(fn ($q) => $q->whereNotNull('penyaluran.id_transaksi')->orWhere('penyaluran.keterangan', 'Data lama')) // penyaluran baru dihitung setelah dijurnal
-            ->when($daftar->count() < 500, fn ($q) => $q->whereIn('penyaluran.id_mitra', $daftar->pluck('id')))->pluck('penyaluran.id', 'penyaluran.id_mitra');
+        $salur = DB::table('penyaluran_dana')->join('mitra', 'mitra.id', '=', 'penyaluran_dana.id_mitra')
+            ->whereRaw('COALESCE(penyaluran_dana.tanggal, mitra.tglkontrak) <= ?', [$tanggal]) // tanggal penyaluran data lama tidak tercatat
+            ->where(fn ($q) => $q->whereNotNull('penyaluran_dana.id_transaksi')->orWhere('penyaluran_dana.keterangan', 'Data lama')) // penyaluran baru dihitung setelah dijurnal
+            ->when($daftar->count() < 500, fn ($q) => $q->whereIn('penyaluran_dana.id_mitra', $daftar->pluck('id')))->pluck('penyaluran_dana.id', 'penyaluran_dana.id_mitra');
         $nol = ['pokok' => 0, 'jasa' => 0, 'lebih' => 0];
         $baru = self::transaksiBaru()->distinct()->pluck('nokontrak', 'nokontrak');
 

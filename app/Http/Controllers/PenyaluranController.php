@@ -28,11 +28,11 @@ class PenyaluranController extends Controller
             'cari' => ['nullable', 'string', 'max:100'],
         ]);
         // Tanpa pilihan tahun: tahun ini bila sudah ada penyalurannya, selain itu tahun terakhir yang ada datanya
-        $tahun = (int) ($filter['tahun'] ?? DB::table('penyaluran')->join('mitra', 'mitra.id', '=', 'penyaluran.id_mitra')
-            ->max(DB::raw('YEAR(COALESCE(penyaluran.tanggal, mitra.tglkontrak))')) ?? now()->year);
+        $tahun = (int) ($filter['tahun'] ?? DB::table('penyaluran_dana')->join('mitra', 'mitra.id', '=', 'penyaluran_dana.id_mitra')
+            ->max(DB::raw('YEAR(COALESCE(penyaluran_dana.tanggal, mitra.tglkontrak))')) ?? now()->year);
 
         if ($request->query('unduh') === 'excel') {
-            $daftar = Penyaluran::query()->with(['kontrak', 'jurnal', 'rekening'])->tahun($tahun)->orderByRaw('COALESCE(penyaluran.tanggal, mitra.tglkontrak)')->get();
+            $daftar = Penyaluran::query()->with(['kontrak', 'jurnal', 'rekening'])->tahun($tahun)->orderByRaw('COALESCE(penyaluran_dana.tanggal, mitra.tglkontrak)')->get();
 
             return Fungsi::excel('Penyaluran '.$tahun, [[
                 'nama' => 'Penyaluran', 'judul' => ['DATA PENYALURAN PINJAMAN MITRA BINAAN', 'Tahun '.$tahun],
@@ -54,7 +54,7 @@ class PenyaluranController extends Controller
             'daftar' => Penyaluran::query()->with(['kontrak', 'jurnal', 'rekening', 'pencatat'])
                 ->tahun($tahun)
                 ->when($filter['cari'] ?? null, fn ($q, $v) => $q->whereHas('kontrak', fn ($k) => $k->cari($v)))
-                ->orderByRaw('COALESCE(penyaluran.tanggal, mitra.tglkontrak) DESC')->orderByDesc('penyaluran.id')->get(),
+                ->orderByRaw('COALESCE(penyaluran_dana.tanggal, mitra.tglkontrak) DESC')->orderByDesc('penyaluran_dana.id')->get(),
             'rekapPkbl' => $tahun >= 2022 && $tahun <= 2024 ? DataPkbl::danaDisalurkan($tahun) : [],
             'jurnalPkbl' => DataPkbl::penyaluranJurnal($tahun),
             'tahun' => $tahun,

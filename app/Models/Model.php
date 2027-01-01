@@ -790,7 +790,7 @@ class BuktiPenagihan extends Model
 
 class Penyaluran extends Model
 {
-    protected $table = 'penyaluran';
+    protected $table = 'penyaluran_dana';
 
     protected $fillable = [
         'id_mitra', 'tanggal', 'rekening_sumber', 'atas_nama', 'no_referensi', 'file_bukti', 'keterangan', 'id_transaksi', 'dicatat_oleh',
@@ -834,8 +834,8 @@ class Penyaluran extends Model
 
     public function scopeTahun(Builder $query, int $tahun): Builder
     {
-        return $query->join('mitra', 'mitra.id', '=', 'penyaluran.id_mitra')->select('penyaluran.*')
-            ->whereRaw('YEAR(COALESCE(penyaluran.tanggal, mitra.tglkontrak)) = ?', [$tahun]);
+        return $query->join('mitra', 'mitra.id', '=', 'penyaluran_dana.id_mitra')->select('penyaluran_dana.*')
+            ->whereRaw('YEAR(COALESCE(penyaluran_dana.tanggal, mitra.tglkontrak)) = ?', [$tahun]);
     }
 
     /** Data lama (tanpa pencatat) sudah ada di jurnal lama, jadi hanya penyaluran baru yang bisa "belum dijurnal". */
