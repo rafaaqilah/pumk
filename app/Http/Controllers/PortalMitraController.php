@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Konfirmasi;
 use App\Models\KritikSaran;
+use App\Models\User;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -81,11 +82,8 @@ class PortalMitraController extends Controller
     public function kirimKonfirmasi(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'cicilan_bulan' => ['nullable', 'date_format:Y-m'], // kosong = "Tidak tahu"
             'tanggal_bayar' => ['required', 'date', 'before_or_equal:today', \App\Models\Mitra::setelahPkbl()],
             'jumlah' => ['required', 'string', 'max:30'],
-            'nama_pengirim' => ['nullable', 'string', 'max:100'],
-            'catatan' => ['nullable', 'string', 'max:255'],
             'bukti' => ['required', 'file', 'mimes:'.config('tjsl.bukti.mimes'), 'max:'.config('tjsl.bukti.maks_kb')],
             'token' => ['required', 'uuid'],
         ], [
@@ -93,16 +91,6 @@ class PortalMitraController extends Controller
             'bukti.max' => 'Ukuran bukti maksimal 2 MB.',
             'bukti.required' => 'Bukti transfer wajib diunggah.',
         ]);
-
-        // Kolom angsuran_ke diisi otomatis dari bulan yang dipilih, menurut jadwal cicilan kontrak
-        $angsuranKe = null;
-        if ($bulan = $data['cicilan_bulan'] ?? null) {
-            $kontrak = $request->user()->kontrak;
-            $angsuranKe = $kontrak ? (collect(Fungsi::jadwal($kontrak))->first(fn ($a) => $a['jatuh_tempo']->format('Y-m') === $bulan)['ke'] ?? null) : null;
-            if ($angsuranKe === null) {
-                return back()->withInput()->withErrors(['cicilan_bulan' => 'Bulan ini tidak ada di jadwal cicilan Anda.']);
-            }
-        }
 
         $jumlah = Fungsi::sen($data['jumlah']);
         if ($jumlah <= 0) {
@@ -113,18 +101,31 @@ class PortalMitraController extends Controller
             $path = $request->file('bukti')->store('', config('tjsl.bukti.disk'));
             DB::transaction(fn () => Konfirmasi::firstOrCreate(['token' => $data['token']], [
                 'id_user' => $request->user()->id,
-                'angsuran_ke' => $angsuranKe,
+                'angsuran_ke' => $this->angsuranDibayar($request->user()),
                 'tanggal_bayar' => $data['tanggal_bayar'],
                 'jumlah' => Fungsi::desimal($jumlah),
-                'nama_pengirim' => $data['nama_pengirim'] ?? null,
                 'bank_pengirim' => 'BRI', // Perusahaan dan Mitra Binaan sama-sama memakai BRI
-                'catatan' => $data['catatan'] ?? null,
                 'file_bukti' => $path,
                 'status' => 'Menunggu',
             ]));
         }
 
         return redirect()->route('portal.konfirmasi')->with('sukses', 'Konfirmasi pembayaran terkirim ke Tim TJSL dan menunggu verifikasi.');
+    }
+
+    /**
+     * Bulan cicilan untuk konfirmasi baru: cicilan paling awal yang belum lunas dan belum dikonfirmasi,
+     * sama dengan urutan pelunasan di Kartu Piutang. Mitra tidak perlu memilih bulan.
+     */
+    private function angsuranDibayar(User $pengguna): ?int
+    {
+        if (! $pengguna->kontrak) {
+            return null;
+        }
+        $menunggu = Konfirmasi::query()->where('id_user', $pengguna->id)->where('status', 'Menunggu')->pluck('angsuran_ke')->map(fn ($k) => (int) $k)->all();
+
+        return collect(Fungsi::kartuPiutang($pengguna->kontrak, now()->toDateString())['jadwal'])
+            ->first(fn ($a) => $a['status'] !== 'Lunas' && ! in_array((int) $a['ke'], $menunggu, true))['ke'] ?? null;
     }
 
     public function kirimKritik(Request $request): RedirectResponse

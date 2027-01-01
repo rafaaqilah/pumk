@@ -1919,13 +1919,14 @@ class Fungsi
             ['Laporan Kolektibilitas', 'laporan.kolektibilitas', 'grafik'],
             ['Piutang Bermasalah', 'piutang-bermasalah', 'daftar'],
             ['Kartu Piutang', 'kartu-piutang', 'kartu'],
+            ['Rekap Penerimaan', 'rekap-penerimaan', 'uang'],
         ];
 
         // Manager dan VP: dashboard ringkasan dan laporan saja (hanya lihat)
         if ($mgr) {
             return [
                 'Utama' => [['Dashboard', 'dashboard', 'beranda']],
-                'Laporan' => [...$laporan, ['Rekap Penerimaan', 'rekap-penerimaan', 'uang']],
+                'Laporan' => $laporan,
             ];
         }
 
@@ -1954,7 +1955,6 @@ class Fungsi
             ['Penyaluran Dana', 'penyaluran', 'kirim'],
             ['Entry Cicilan', 'cicilan', 'uang'],
             ['Verifikasi Konfirmasi', 'verifikasi', 'centang'],
-            ['Rekap Penerimaan', 'rekap-penerimaan', 'uang'],
             ['Kolektibilitas', 'kolektibilitas', 'grafik'],
             ['Tunggakan & Surat Tagih', 'tagihan', 'surat'],
         ];

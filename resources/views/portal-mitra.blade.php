@@ -6,8 +6,6 @@
     $vaTampil = trim(chunk_split(preg_replace('/\D/', '', (string) $kontrak->VA), 4, ' ')) ?: '–';
     $konfirmasiTerakhir = $konfirmasi->first();
     $statusWarna = ['Lunas' => 'Lunas', 'Sebagian' => 'Kurang Lancar', 'Tertunggak' => 'Macet', 'Jatuh tempo berikutnya' => 'Menunggu'];
-    // Bulan cicilan dari angsuran_ke, mis. "November 2026"; null bila mitra memilih "Tidak tahu"
-    $bulanCicilan = fn ($ke, string $format = 'F Y') => F::bulanCicilan($kontrak, $ke, $format);
     $statusKonfirmasi = ['Menunggu' => 'Menunggu verifikasi', 'Diterima' => 'Terverifikasi', 'Ditolak' => 'Ditolak'];
 @endphp
 
@@ -45,7 +43,7 @@
     $pemberitahuan = collect()
         ->merge($konfirmasi->take(3)->map(fn ($k) => [
             'waktu' => $k->updated_at,
-            'judul' => 'Konfirmasi cicilan '.(($b = $bulanCicilan($k->angsuran_ke)) ? $b.' ' : '').mb_strtolower($statusKonfirmasi[$k->status] ?? $k->status),
+            'judul' => 'Konfirmasi pembayaran '.mb_strtolower($statusKonfirmasi[$k->status] ?? $k->status),
             'isi' => F::rupiah($k->jumlah).($k->status === 'Ditolak' && $k->alasan_tolak ? ' · '.$k->alasan_tolak : ''),
             'penting' => $k->status === 'Ditolak',
             'tautan' => route('portal.konfirmasi'),
@@ -332,7 +330,7 @@
                         </div>
                     </li>
                 </ol>
-                <p class="pb-redup mt-5">Cicilan {{ $bulanCicilan($konfirmasiTerakhir->angsuran_ke) ?? '–' }} · tanggal transfer {{ F::tanggal($konfirmasiTerakhir->tanggal_bayar, 'd/m/Y') }}</p>
+                <p class="pb-redup mt-5">Tanggal transfer {{ F::tanggal($konfirmasiTerakhir->tanggal_bayar, 'd/m/Y') }}</p>
             @else
                 <p class="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">Belum ada konfirmasi pembayaran. Setelah transfer ke Virtual Account, kirim konfirmasi lewat menu Konfirmasi Pembayaran.</p>
             @endif
@@ -342,186 +340,99 @@
 
 @elseif ($halaman === 'konfirmasi')
 @php
-    $belumLunas = collect($kartu['jadwal'])->filter(fn ($a) => $a['status'] !== 'Lunas');
-    $menungguKe = $ringkasan['menunggu_ke'];
-    // Pilihan awal: bulan cicilan berikutnya yang belum dibayar dan belum dikonfirmasi
-    $cicilanAwal = $belumLunas->first(fn ($a) => ! in_array((int) $a['ke'], $menungguKe, true)) ?? $belumLunas->first();
-    $pilihAwal = old('cicilan_bulan', $errors->any() ? '' : ($cicilanAwal ? $cicilanAwal['jatuh_tempo']->format('Y-m') : '')) ?? '';
-    $sisaCicilan = $belumLunas->mapWithKeys(fn ($a) => [$a['jatuh_tempo']->format('Y-m') => F::angka($a['pokok'] + $a['jasa'] - $a['terbayar'])]);
     $pilStatus = ['Menunggu' => ['Menunggu verifikasi', 'pm-pil-biru'], 'Diterima' => ['Terverifikasi', 'pm-pil-hijau'], 'Ditolak' => ['Ditolak', 'pm-pil-merah']];
     $kelasIsian = fn (string $nama) => 'pk-isian'.($errors->has($nama) ? ' pk-isian-galat' : '');
 @endphp
-<x-layouts.mitra :kolektibilitas="$p['kolektibilitas']" judul="Konfirmasi Pembayaran" subjudul="Kirim bukti transfer setelah Anda membayar angsuran ke Virtual Account.">
+<x-layouts.mitra :kolektibilitas="$p['kolektibilitas']" judul="Konfirmasi Pembayaran" subjudul="Isi setelah Anda transfer angsuran ke Virtual Account.">
 
-    <div class="pk-grid">
+    <div class="pk-dua">
         {{-- ================= FORM ================= --}}
-        <section class="pk-kartu">
-            <h2 class="pk-judul">Form Konfirmasi</h2>
-            <p class="pk-sub">Isi sesuai bukti transfer. Konfirmasi akan diperiksa Unit TJSL.</p>
-
+        <section class="pk-kartu pk-kartu-form">
             @if (! $p['disalurkan'] || $p['lunas'])
+                <h2 class="pk-judul">Form Konfirmasi</h2>
                 <p class="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">{{ $p['lunas'] ? 'Pinjaman Anda sudah lunas. Terima kasih.' : 'Pinjaman belum disalurkan, konfirmasi belum dapat dikirim.' }}</p>
             @else
-                <form method="POST" action="{{ route('portal.konfirmasi.kirim') }}" enctype="multipart/form-data" class="pk-form"
+                <form method="POST" action="{{ route('portal.konfirmasi.kirim') }}" enctype="multipart/form-data"
                       data-judul="Kirim konfirmasi pembayaran?" data-konfirmasi="Pastikan tanggal, jumlah, dan bukti transfer sudah sesuai. Konfirmasi akan diperiksa Unit TJSL."
-                      x-data="{ kirim: false, jadwal: {{ Js::from($sisaCicilan) }}, bulan: {{ Js::from((string) $pilihAwal) }}, jumlah: {{ Js::from(old('jumlah', $sisaCicilan[$pilihAwal] ?? '')) }}, namaFile: '' }"
+                      x-data="{ kirim: false, jumlah: {{ Js::from(old('jumlah', '')) }}, namaFile: '', gambar: '',
+                                pilih(e) { const b = e.target.files[0]; if (this.gambar) URL.revokeObjectURL(this.gambar); this.namaFile = b?.name ?? ''; this.gambar = b && b.type.startsWith('image/') ? URL.createObjectURL(b) : ''; } }"
                       x-on:submit="kirim = true">
                     @csrf
                     <input type="hidden" name="token" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
 
-                    <div>
-                        <label class="pk-label" for="pk-kontrak">Nomor Kontrak</label>
-                        <input id="pk-kontrak" value="{{ $kontrak->no_kontrak }}" readonly class="pk-isian">
-                    </div>
-                    <div>
-                        <label class="pk-label" for="f-bulan">Cicilan Bulan <span style="color:#94A3B8; font-weight:500">(opsional)</span></label>
-                        <select id="f-bulan" name="cicilan_bulan" x-model="bulan" x-on:change="jumlah = jadwal[bulan] ?? jumlah" class="{{ $kelasIsian('cicilan_bulan') }}" @if ($errors->has('cicilan_bulan')) aria-invalid="true" @endif>
-                            @foreach ($belumLunas as $a)
-                                @php $nilaiBulan = $a['jatuh_tempo']->format('Y-m'); @endphp
-                                <option value="{{ $nilaiBulan }}" @selected((string) $pilihAwal === $nilaiBulan)>{{ F::tanggal($a['jatuh_tempo'], 'F Y') }}{{ in_array($a['status'], ['Tertunggak', 'Sebagian'], true) ? ' (terlambat)' : '' }}{{ in_array((int) $a['ke'], $menungguKe, true) ? ' · sedang diverifikasi' : '' }}</option>
-                            @endforeach
-                            <option value="" @selected((string) $pilihAwal === '')>Tidak tahu</option>
-                        </select>
-                        @error('cicilan_bulan')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
-                        <p class="pk-bantu hint-isian">Pilih bulan cicilan yang Anda bayar.</p>
-                    </div>
-                    <div>
-                        <label class="pk-label" for="f-tanggal_bayar">Tanggal Transfer <span>*</span></label>
-                        <input id="f-tanggal_bayar" type="date" name="tanggal_bayar" value="{{ old('tanggal_bayar', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required class="{{ $kelasIsian('tanggal_bayar') }}" @if ($errors->has('tanggal_bayar')) aria-invalid="true" @endif>
-                        @error('tanggal_bayar')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
-                    </div>
-                    <div>
-                        <label class="pk-label" for="f-jumlah">Jumlah Dibayar <span>*</span></label>
-                        <div class="pk-uang relative">
-                            <span>Rp</span>
-                            <input id="f-jumlah" name="jumlah" x-model="jumlah" inputmode="numeric" autocomplete="off" data-uang required class="{{ $kelasIsian('jumlah') }}" @if ($errors->has('jumlah')) aria-invalid="true" @endif>
+                    {{-- Nomor kontrak mengikuti akun yang login --}}
+                    <div class="pk-kontrak">
+                        <div class="min-w-0">
+                            <label for="pk-kontrak">Nomor Kontrak</label>
+                            <input id="pk-kontrak" value="{{ $kontrak->no_kontrak }}" readonly>
                         </div>
-                        @error('jumlah')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
-                        <p class="pk-bantu hint-isian" x-show="jadwal[bulan]" x-text="'Tagihan bulan ini: Rp' + (jadwal[bulan] ?? '-')"></p>
+                        <p class="pk-kontrak-nama">{{ $kontrak->nama_peminjam }}</p>
                     </div>
-                    <div class="pk-penuh">
-                        <label class="pk-label" for="pk-va">Ditransfer ke</label>
-                        <input id="pk-va" value="Virtual Account {{ $vaTampil }}" readonly class="pk-isian">
-                    </div>
-                    <div class="pk-penuh">
-                        <label class="pk-label" for="f-nama_pengirim">Nama pemilik rekening <span style="color:#94A3B8; font-weight:500">(isi bila berbeda dengan nama Anda)</span></label>
-                        <input id="f-nama_pengirim" name="nama_pengirim" value="{{ old('nama_pengirim') }}" maxlength="100" class="{{ $kelasIsian('nama_pengirim') }}" @if ($errors->has('nama_pengirim')) aria-invalid="true" @endif>
-                        @error('nama_pengirim')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
-                    </div>
-                    <div class="pk-penuh">
-                        <span class="pk-label">Bukti Transfer <span>*</span></span>
-                        {{-- label tersembunyi: dipakai pesan validasi "Bukti transfer wajib diunggah." --}}
-                        <label for="pk-bukti" class="sr-only">Bukti transfer</label>
-                        <label class="pk-unggah" :class="namaFile && 'pk-ada'">
-                            <span class="pk-unggah-ikon">
-                                <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" /></svg>
-                            </span>
-                            <span class="min-w-0 flex-1">
-                                <span class="block truncate text-sm font-bold text-navy-800" x-text="namaFile || 'Unggah foto atau PDF bukti transfer'"></span>
-                                <span class="text-xs text-slate-500">JPG, PNG, atau PDF · maksimal 2 MB</span>
-                            </span>
-                            <input id="pk-bukti" type="file" name="bukti" accept=".jpg,.jpeg,.png,.pdf" required class="sr-only" x-on:change="namaFile = $event.target.files[0]?.name ?? ''">
-                            <span class="pk-pilih" x-text="namaFile ? 'Ganti file' : 'Pilih file'">Pilih file</span>
-                        </label>
-                        @error('bukti')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
-                    </div>
-                    <div class="pk-penuh">
-                        <label class="pk-label" for="f-catatan">Catatan <span style="color:#94A3B8; font-weight:500">(opsional)</span></label>
-                        <textarea id="f-catatan" name="catatan" rows="3" maxlength="255" class="{{ $kelasIsian('catatan') }}" placeholder="Misalnya: transfer dari rekening keluarga">{{ old('catatan') }}</textarea>
-                        @error('catatan')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
-                    </div>
-                    <div class="pk-penuh flex flex-wrap gap-3" style="padding-top: 4px">
-                        <button type="submit" class="pk-tombol" x-bind:disabled="kirim">
-                            <svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5" /></svg>
-                            Kirim Konfirmasi
-                        </button>
-                        <a href="{{ route('portal.index') }}" class="pk-tombol-dua">Batal</a>
+
+                    <div class="pk-form pk-form-isi">
+                        <div>
+                            <label class="pk-label" for="f-jumlah">Jumlah Pembayaran <span>*</span></label>
+                            <div class="pk-uang relative">
+                                <span>Rp</span>
+                                <input id="f-jumlah" name="jumlah" x-model="jumlah" inputmode="numeric" autocomplete="off" placeholder="0" data-uang required class="{{ $kelasIsian('jumlah') }}" @if ($errors->has('jumlah')) aria-invalid="true" @endif>
+                            </div>
+                            @error('jumlah')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label class="pk-label" for="f-tanggal_bayar">Tanggal Transfer <span>*</span></label>
+                            <input id="f-tanggal_bayar" type="date" name="tanggal_bayar" value="{{ old('tanggal_bayar') }}" max="{{ now()->toDateString() }}" required class="{{ $kelasIsian('tanggal_bayar') }}" @if ($errors->has('tanggal_bayar')) aria-invalid="true" @endif>
+                            @error('tanggal_bayar')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
+                        </div>
+                        <div class="pk-penuh">
+                            <span class="pk-label">Bukti Transfer <span>*</span></span>
+                            {{-- label tersembunyi: dipakai pesan validasi "Bukti transfer wajib diunggah." --}}
+                            <label for="pk-bukti" class="sr-only">Bukti transfer</label>
+                            <label class="pk-taruh" :class="namaFile && 'pk-ada'">
+                                <span class="pk-taruh-ikon" x-show="! gambar">
+                                    <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" /></svg>
+                                </span>
+                                <img x-cloak x-show="gambar" :src="gambar" alt="Pratinjau bukti transfer" class="pk-pratinjau">
+                                <span class="pk-taruh-nama" x-text="namaFile || 'Unggah foto atau PDF bukti transfer'">Unggah foto atau PDF bukti transfer</span>
+                                <span class="pk-taruh-ket">JPG, PNG, atau PDF · maksimal 2 MB</span>
+                                <span class="pk-pilih" x-text="namaFile ? 'Ganti file' : 'Pilih file'">Pilih file</span>
+                                <input id="pk-bukti" type="file" name="bukti" accept=".jpg,.jpeg,.png,.pdf" required class="sr-only" x-on:change="pilih($event)">
+                            </label>
+                            @error('bukti')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
+                        </div>
+                        <div class="pk-penuh pk-aksi">
+                            <a href="{{ route('portal.index') }}" class="pk-tombol-dua">Batal</a>
+                            <button type="submit" class="pk-tombol" x-bind:disabled="kirim">Kirim Konfirmasi</button>
+                        </div>
                     </div>
                 </form>
             @endif
         </section>
 
-        {{-- ================= SAMPING ================= --}}
-        <div class="grid" style="gap: 18px">
-            <section class="pk-va">
-                <span class="pointer-events-none absolute" style="right:-50px; top:-60px; height:180px; width:180px; border-radius:9999px; background:rgba(255,255,255,.08)"></span>
-                <p style="font-size: 13px; color: #CFE3FB">Nomor Virtual Account</p>
-                <p class="pk-va-nomor">{{ $vaTampil }}</p>
-                <p style="margin-top: 4px; font-size: 12.5px; color: #CFE3FB">Gunakan nomor ini setiap membayar angsuran kontrak {{ $kontrak->no_kontrak }}.</p>
-                @if ($kontrak->VA)
-                    <button type="button" class="pk-va-salin" x-on:click="salin({{ \Illuminate\Support\Js::from(preg_replace('/\D/', '', (string) $kontrak->VA)) }})">
-                        <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25" /></svg>
-                        Salin nomor VA
-                    </button>
-                @endif
-            </section>
-
-            <section class="pk-kartu">
-                <h3 class="pk-judul" style="font-size: 16px">Tagihan Anda</h3>
-                @if ($p['tunggakan'] > 0)
-                    <div class="pk-tagihan" style="background: #FEF2F2">
-                        <div><p style="font-size: 12.5px; font-weight: 700; color: #B91C1C">Tunggakan</p><p class="pb-0" style="font-size: 12px; color: #B91C1C">{{ $p['bulan_tunggak'] }} angsuran terlambat</p></div>
-                        <p style="font-size: 18px; font-weight: 800; color: #B91C1C; font-variant-numeric: tabular-nums">{{ F::rupiah($p['tunggakan']) }}</p>
-                    </div>
-                @endif
-                <div class="pk-tagihan" style="background: #F5F8FC">
-                    <div>
-                        <p style="font-size: 12.5px; color: #64748B">Angsuran berikutnya</p>
-                        <p style="font-size: 14px; font-weight: 700; color: #14215A">{{ $berikut ? F::tanggal($berikut['jatuh_tempo'], 'F Y').' · jatuh tempo '.F::tanggal($berikut['jatuh_tempo'], 'd M Y') : '-' }}</p>
-                    </div>
-                    <p style="font-size: 18px; font-weight: 800; color: #14215A; font-variant-numeric: tabular-nums">{{ $berikut ? F::rupiah($berikut['sisa']) : '-' }}</p>
-                </div>
-            </section>
-
-            <section class="pk-kartu">
-                <h3 class="pk-judul" style="font-size: 16px">Langkah konfirmasi</h3>
-                <ol class="pk-langkah">
-                    <li><span class="pk-no">1</span><span>Transfer angsuran ke Virtual Account di atas.</span></li>
-                    <li><span class="pk-no">2</span><span>Pilih bulan cicilan, isi tanggal dan jumlah transfer.</span></li>
-                    <li><span class="pk-no">3</span><span>Unggah bukti transfer, lalu kirim.</span></li>
-                    <li><span class="pk-no">4</span><span>Unit TJSL mencocokkan dengan mutasi VA. Status tampil di Riwayat Konfirmasi.</span></li>
-                </ol>
-            </section>
-        </div>
+        {{-- ================= RIWAYAT ================= --}}
+        <section class="pk-kartu">
+            <h2 class="pk-judul">Riwayat Konfirmasi</h2>
+            <p class="pk-sub">Status berubah setelah diperiksa Unit TJSL.</p>
+            <ul class="pk-riwayat">
+                @forelse ($konfirmasi as $k)
+                    @php [$teks, $kelas] = $pilStatus[$k->status] ?? [$k->status, 'pm-pil-abu']; @endphp
+                    <li>
+                        <div class="pk-riwayat-atas">
+                            <p class="pk-riwayat-uang">{{ F::rupiah($k->jumlah) }}</p>
+                            <span class="pm-pil {{ $kelas }}">{{ $teks }}</span>
+                        </div>
+                        <dl>
+                            <div><dt>Tanggal transfer</dt><dd>{{ F::tanggal($k->tanggal_bayar, 'd M Y') }}</dd></div>
+                            <div><dt>Dikirim</dt><dd>{{ F::tanggal($k->created_at, 'd M Y H:i') }}</dd></div>
+                        </dl>
+                        @if ($k->status === 'Ditolak' && $k->alasan_tolak)<p class="pk-riwayat-tolak">Alasan: {{ $k->alasan_tolak }}</p>@endif
+                        <a href="{{ route('portal.bukti', $k) }}" target="_blank" class="pk-riwayat-bukti">Lihat bukti</a>
+                    </li>
+                @empty
+                    <li class="pk-riwayat-kosong">Belum ada konfirmasi pembayaran.</li>
+                @endforelse
+            </ul>
+        </section>
     </div>
-
-    {{-- ================= RIWAYAT ================= --}}
-    <section class="pk-kartu" style="margin-top: 18px">
-        <div class="flex flex-wrap items-end justify-between gap-2">
-            <div>
-                <h2 class="pk-judul">Riwayat Konfirmasi</h2>
-                <p class="pk-sub">Status diperbarui setelah diverifikasi Unit TJSL.</p>
-            </div>
-        </div>
-        <div class="mt-3 overflow-x-auto">
-            <table class="pk-tabel">
-                <thead><tr><th>Dikirim</th><th>Cicilan Bulan</th><th>Tanggal transfer</th><th class="pk-angka">Jumlah</th><th>Bukti</th><th>Status</th></tr></thead>
-                <tbody>
-                    @forelse ($konfirmasi as $k)
-                        @php [$teks, $kelas] = $pilStatus[$k->status] ?? [$k->status, 'pm-pil-abu']; @endphp
-                        <tr>
-                            <td style="white-space: nowrap">{{ F::tanggal($k->created_at, 'd/m/Y H:i') }}</td>
-                            <td style="font-weight: 700; color: #14215A">{{ $bulanCicilan($k->angsuran_ke, 'M Y') ?? '–' }}</td>
-                            <td style="white-space: nowrap">{{ F::tanggal($k->tanggal_bayar, 'd/m/Y') }}</td>
-                            <td class="pk-angka" style="font-weight: 800; color: #14215A">{{ F::rupiah($k->jumlah) }}</td>
-                            <td>
-                                <a href="{{ route('portal.bukti', $k) }}" target="_blank" class="inline-flex items-center gap-1 text-sm font-bold hover:underline" style="color: #0E8CC0">
-                                    <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></svg>
-                                    Lihat
-                                </a>
-                            </td>
-                            <td>
-                                <span class="pm-pil {{ $kelas }}">{{ $teks }}</span>
-                                @if ($k->status === 'Ditolak' && $k->alasan_tolak)<p style="margin-top: 4px; font-size: 12px; color: #B91C1C">Alasan: {{ $k->alasan_tolak }}</p>@endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="6" style="padding: 26px; text-align: center; color: #8391A7">Belum ada konfirmasi pembayaran.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </section>
 </x-layouts.mitra>
 
 @elseif ($halaman === 'kartu')

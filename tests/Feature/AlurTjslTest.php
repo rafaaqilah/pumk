@@ -122,8 +122,8 @@ class AlurTjslTest extends TestCase
     {
         $this->actingAs($this->pengguna('ops01'))->get('/dashboard')
             ->assertSeeInOrder(['Master Data', 'Proposal', 'Survei', 'Kontrak', 'Jaminan', 'Mitra Binaan', 'Daftar Akun (COA)',
-                'Transaksi', 'Penyaluran Dana', 'Entry Cicilan', 'Verifikasi Konfirmasi', 'Rekap Penerimaan', 'Kolektibilitas', 'Tunggakan &amp; Surat Tagih',
-                'Laporan', 'Jurnal Umum', 'Buku Besar', 'Neraca Saldo', 'Posisi Keuangan', 'Aktivitas', 'Arus Kas', 'Kinerja', 'CALK', 'Laporan Kolektibilitas', 'Kartu Piutang',
+                'Transaksi', 'Penyaluran Dana', 'Entry Cicilan', 'Verifikasi Konfirmasi', 'Kolektibilitas', 'Tunggakan &amp; Surat Tagih',
+                'Laporan', 'Jurnal Umum', 'Buku Besar', 'Neraca Saldo', 'Posisi Keuangan', 'Aktivitas', 'Arus Kas', 'Kinerja', 'CALK', 'Laporan Kolektibilitas', 'Kartu Piutang', 'Rekap Penerimaan',
                 'Akun Mitra Binaan', 'Kritik &amp; Saran'], false)
             ->assertDontSee('Penyisihan Piutang');
         $this->get('/penyisihan')->assertNotFound();
@@ -194,26 +194,31 @@ class AlurTjslTest extends TestCase
         $this->get('/cicilan/tambah')->assertOk()->assertSee('101010204 BRI')->assertDontSee('name="referensi"', false);
     }
 
-    public function test_cicilan_bulan_opsional_dan_mengisi_angsuran_ke(): void
+    public function test_form_konfirmasi_hanya_kontrak_jumlah_tanggal_bukti(): void
     {
         $kontrak = Mitra::nomorAtauGagal('6001');
-        $angsuran = collect(Fungsi::kartuPiutang($kontrak, now()->toDateString())['jadwal'])->first(fn ($a) => $a['status'] !== 'Lunas');
-        $bulan = $angsuran['jatuh_tempo']->format('Y-m');
-        $isi = fn (?string $b) => ['cicilan_bulan' => $b, 'tanggal_bayar' => now()->toDateString(), 'jumlah' => '1000', 'token' => (string) Str::uuid(), 'bukti' => UploadedFile::fake()->image('a.jpg')];
+        $belum = collect(Fungsi::kartuPiutang($kontrak, now()->toDateString())['jadwal'])->filter(fn ($a) => $a['status'] !== 'Lunas')->values();
+        $menunggu = Konfirmasi::query()->where('id_user', $this->pengguna('6001')->id)->where('status', 'Menunggu')->pluck('angsuran_ke')->map(fn ($k) => (int) $k)->all();
+        $harap = $belum->reject(fn ($a) => in_array($a['ke'], $menunggu, true))->values();
+        $isi = fn () => ['tanggal_bayar' => now()->toDateString(), 'jumlah' => '1000', 'token' => (string) Str::uuid(), 'bukti' => UploadedFile::fake()->image('a.jpg')];
         $this->actingAs($this->pengguna('6001'));
 
-        $halaman = $this->get('/mitra/konfirmasi')->assertOk()->assertSee('Cicilan Bulan')->assertSee('Tidak tahu')->assertSee('Pilih bulan cicilan yang Anda bayar.')->assertDontSee('Angsuran ke <', false);
-        $halaman->assertSee(Fungsi::tanggal($angsuran['jatuh_tempo'], 'F Y'));
-        $this->post('/mitra/konfirmasi', $isi($bulan))->assertSessionHasNoErrors();
-        $this->assertSame($angsuran['ke'], (int) Konfirmasi::query()->latest('id')->value('angsuran_ke'));
-        $this->get('/mitra')->assertRedirect();
-        $this->get('/mitra/beranda')->assertSee('Konfirmasi cicilan '.Fungsi::tanggal($angsuran['jatuh_tempo'], 'F Y'))->assertDontSee('angsuran ke-');
+        $this->get('/mitra/konfirmasi')->assertOk()->assertSeeInOrder(['Nomor Kontrak', '6001', 'Jumlah Pembayaran', 'Tanggal Transfer', 'Bukti Transfer', 'Kirim Konfirmasi', 'Riwayat Konfirmasi'])
+            ->assertDontSee('name="cicilan_bulan"', false)->assertDontSee('name="nama_pengirim"', false)->assertDontSee('name="catatan"', false);
 
-        $this->post('/mitra/konfirmasi', $isi(''))->assertSessionHasNoErrors();
-        $this->assertNull(Konfirmasi::query()->latest('id')->value('angsuran_ke'));
-        $this->post('/mitra/konfirmasi', $isi('1999-01'))->assertSessionHasErrors('cicilan_bulan');
+        // Bulan cicilan diisi sistem: cicilan paling awal yang belum lunas dan belum dikonfirmasi
+        foreach ([0, 1] as $n) {
+            $this->post('/mitra/konfirmasi', $isi())->assertSessionHasNoErrors();
+            $this->assertSame($harap[$n]['ke'], (int) Konfirmasi::query()->latest('id')->value('angsuran_ke'));
+        }
+        // Nomor kontrak selalu dari akun yang login, tidak bisa diganti lewat isian
+        $this->post('/mitra/konfirmasi', ['no_kontrak' => '6002'] + $isi())->assertSessionHasNoErrors();
+        $this->assertSame('6001', Konfirmasi::query()->latest('id')->firstOrFail()->pengguna->no_kontrak);
+        foreach (['jumlah', 'tanggal_bayar', 'bukti'] as $wajib) {
+            $this->post('/mitra/konfirmasi', [$wajib => null] + $isi())->assertSessionHasErrors($wajib);
+        }
 
-        $this->actingAs($this->pengguna('ops01'))->get('/verifikasi')->assertSee('Cicilan Bulan')->assertSee(Fungsi::tanggal($angsuran['jatuh_tempo'], 'M Y'));
+        $this->actingAs($this->pengguna('ops01'))->get('/verifikasi')->assertOk()->assertDontSee('<th>Cicilan Bulan</th>', false);
     }
 
     public function test_jurnal_umum_sesuai_contoh_dan_nomor_bukti_otomatis(): void
@@ -325,7 +330,6 @@ class AlurTjslTest extends TestCase
     public function test_konfirmasi_mitra_diterima_sekali_menjadi_jurnal(): void
     {
         $this->actingAs($this->pengguna('6001'))->post('/mitra/konfirmasi', [
-            'cicilan_bulan' => '', 'catatan' => 'uji',
             'tanggal_bayar' => now()->toDateString(), 'jumlah' => '2.250.000', 'token' => (string) Str::uuid(),
             'bukti' => UploadedFile::fake()->image('bukti.jpg')->size(300),
         ])->assertSessionHasNoErrors();
@@ -346,9 +350,9 @@ class AlurTjslTest extends TestCase
     public function test_bukti_hanya_jpg_png_pdf_maks_2mb_dan_tidak_publik(): void
     {
         $this->actingAs($this->pengguna('6001'));
-        $this->post('/mitra/konfirmasi', ['cicilan_bulan' => '', 'tanggal_bayar' => now()->toDateString(), 'jumlah' => '1000', 'token' => (string) Str::uuid(),
+        $this->post('/mitra/konfirmasi', ['tanggal_bayar' => now()->toDateString(), 'jumlah' => '1000', 'token' => (string) Str::uuid(),
             'bukti' => UploadedFile::fake()->create('bukti.docx', 10)])->assertSessionHasErrors('bukti');
-        $this->post('/mitra/konfirmasi', ['cicilan_bulan' => '', 'tanggal_bayar' => now()->toDateString(), 'jumlah' => '1000', 'token' => (string) Str::uuid(),
+        $this->post('/mitra/konfirmasi', ['tanggal_bayar' => now()->toDateString(), 'jumlah' => '1000', 'token' => (string) Str::uuid(),
             'bukti' => UploadedFile::fake()->image('besar.png')->size(2100)])->assertSessionHasErrors('bukti');
 
         $lain = Konfirmasi::query()->firstOrFail();
@@ -381,7 +385,7 @@ class AlurTjslTest extends TestCase
         $neraca = Fungsi::neracaSaldo(now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString());
         $this->assertTrue($neraca['seimbang']);
         $this->assertSame(0, LaporanSistem::neracaSaldo(now()->endOfMonth()->toDateString())['selisih']);
-        $this->actingAs($this->pengguna('akt01'))->get('/neraca-saldo')->assertOk()->assertSeeInOrder(['KOREK/URAIAN', (string) (now()->year - 1), 'DEBET', 'KREDIT', 'SALDO', 'Kas &amp; Setara Kas', '0101010101', 'Aset Netto', 'Beban Umum'], false);
+        $this->actingAs($this->pengguna('akt01'))->get('/neraca-saldo')->assertOk()->assertSeeInOrder(['KOREK/URAIAN', (string) (Fungsi::tanggalData()->year - 1), 'DEBET', 'KREDIT', 'SALDO', 'Kas &amp; Setara Kas', '0101010101', 'Aset Netto', 'Beban Umum'], false);
 
         $piutangBuku = collect($neraca['baris'])->first(fn ($b) => $b['akun']->korek === '101060000')['akhir_debet'];
         $totalKartu = Fungsi::daftarPosisi(now()->endOfMonth()->toDateString())->sum('posisi.saldo_pokok');

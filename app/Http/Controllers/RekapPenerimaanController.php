@@ -11,7 +11,7 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Menu Rekap Penerimaan (Transaksi): rekap uang angsuran yang diterima dari Mitra Binaan,
+ * Menu Rekap Penerimaan (Laporan): rekap uang angsuran yang diterima dari Mitra Binaan,
  * dengan filter bulanan (rincian per transaksi) atau tahunan (ringkasan per bulan).
  */
 class RekapPenerimaanController extends Controller
