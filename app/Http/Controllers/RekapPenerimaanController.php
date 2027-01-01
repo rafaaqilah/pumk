@@ -59,26 +59,7 @@ class RekapPenerimaanController extends Controller
     /** Setiap jurnal angsuran = satu penerimaan, dipecah pokok, jasa, dan kelebihan bayar. */
     private function transaksi(string $dari, string $sampai): Collection
     {
-<<<<<<< HEAD
         return Fungsi::daftarCicilan($dari, $sampai);
-=======
-
-        return Jurnal::query()
-            ->where('jenis', 'Angsuran')
-            ->whereBetween('tanggal', [$dari, $sampai])
-            ->with(['detail', 'kontrak'])
-            ->orderBy('tanggal')->orderBy('id')
-            ->get()
-            ->map(fn (Jurnal $j) => [
-                'tanggal' => $j->tanggal,
-                'no_bukti' => $j->no_bukti,
-                'no_kontrak' => $j->no_kontrak,
-                'nama' => $j->kontrak?->nama_mitra,
-                'wilayah' => $j->kontrak?->kabupaten,
-                // Nilai bersih: jurnal pembalik koreksi bernilai minus
-                ...Fungsi::rincianCicilan($j),
-            ]);
->>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
     }
 
     private function excel(string $mode, string $judulPeriode, Collection $transaksi, Collection $perBulan, array $total): StreamedResponse
