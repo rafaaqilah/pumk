@@ -9,7 +9,7 @@
                 'mulai_usaha' => ($p->mulai_usaha ?? $p->survei->first()?->mulai_usaha)?->toDateString(),
                 'pinjaman' => Fungsi::angka($p->nilai_disetujui ?? $p->nilai_pengajuan),
             ];
-            $ringkasProposal = fn ($p) => ['nomor' => $p->nomor, 'nama' => $p->nama, 'usaha' => $p->nama_usaha ?: '–', 'wilayah' => $p->kabupaten.', '.$p->provinsi, 'sektor' => $p->sektor,
+            $ringkasProposal = fn ($p) => ['ubah' => route('proposal.edit', $p), 'nomor' => $p->nomor, 'nama' => $p->nama, 'usaha' => $p->nama_usaha ?: '–', 'wilayah' => $p->kabupaten.', '.$p->provinsi, 'sektor' => $p->sektor,
                 'pengajuan' => Fungsi::rupiah($p->nilai_pengajuan), 'disetujui' => Fungsi::rupiah($p->nilai_disetujui ?? $p->nilai_pengajuan), 'putus' => $p->tanggal_keputusan ? Fungsi::tanggal($p->tanggal_keputusan) : '–'];
             $tanggalSurvei = fn ($p) => \Illuminate\Support\Carbon::parse($p->tanggal_keputusan ?? $p->survei_max_tanggal ?? $p->tanggal)->toDateString();
         @endphp
@@ -32,7 +32,8 @@
                 @csrf
 
                 <div class="p-6">
-                    <x-form-bagian judul="Proposal">
+                    <x-form-bagian judul="Proposal dan nomor kontrak">
+                        <div class="rp-grid"><div>
                             <label for="f-id_proposal" class="mb-1.5 block text-sm font-medium text-slate-700">Proposal</label>
                             <select id="f-id_proposal" name="id_proposal" data-cari="Cari nomor, nama, wilayah…" data-isi-otomatis="#info-isi-proposal"
                                     data-hampa="Belum ada proposal berstatus Diterima. Catat keputusan dulu di menu Proposal."
@@ -50,6 +51,8 @@
                             @if ($proposalLayak->isEmpty())
                                 <p class="mt-2 text-sm text-slate-500">Belum ada proposal berstatus Diterima. <a href="{{ route('survei', ['tab' => 'keputusan']) }}" class="tautan">Catat keputusan proposal</a> terlebih dahulu.</p>
                             @endif
+                        </div>
+                        <x-field name="no_kontrak" label="Nomor kontrak" wajib /></div>
 
                             <template x-if="pilihan">
                                 <dl class="rp-hitung" style="margin-top: 18px">
@@ -62,19 +65,18 @@
 
                     <x-form-bagian judul="Data Mitra Binaan">
                         <p x-show="pilihan" class="mb-4 rounded-xl px-4 py-2.5 text-sm" style="background:#ECFDF5; color:#065F46; box-shadow: inset 0 0 0 1px #A7F3D0">
-                            Terisi dari proposal <strong x-text="pilihan?.nomor"></strong>
+                            Data ini diambil dari proposal <strong x-text="pilihan?.nomor"></strong> dan dikunci. Kalau ada yang salah, ubah di <a :href="pilihan?.ubah" class="tautan font-semibold">menu Proposal</a>.
                         </p>
-                            <div class="rp-grid rp-3">
-                                <x-field name="no_kontrak" label="Nomor kontrak" wajib />
+                            <div class="rp-grid" data-kunci-oleh="#f-id_proposal">
                                 <x-field name="nama_mitra" label="Nama pemilik" wajib :value="$dariProposal?->nama" />
-                                <x-field name="nama_usaha" label="Nama usaha" class="rp-penuh" :value="$dariProposal?->nama_usaha" />
+                                <x-field name="nama_usaha" label="Nama usaha" :value="$dariProposal?->nama_usaha" />
                                 <x-field name="no_ktp" label="No. KTP" :value="$dariProposal?->no_ktp" inputmode="numeric" />
                                 <x-field name="no_telp" label="No. telepon / WhatsApp" :value="$dariProposal?->no_telp" />
                                 <x-field name="sektor" label="Sektor usaha" jenis="select" wajib :value="$dariProposal?->sektor" :opsi="array_combine(config('tjsl.sektor'), config('tjsl.sektor'))" />
                                 <x-field name="mulai_usaha" label="Mulai usaha" jenis="date" :max="now()->toDateString()" :value="($dariProposal?->mulai_usaha ?? $dariProposal?->survei?->first()?->mulai_usaha)?->toDateString()" />
                                 <x-pilih-wilayah :provinsi="$dariProposal?->provinsi" :kabupaten="$dariProposal?->kabupaten" />
-                                <x-field name="alamat" label="Alamat rumah" :value="$dariProposal?->alamat" class="rp-penuh" />
-                                <x-field name="alamat_usaha" label="Alamat usaha" :value="$dariProposal?->alamat_usaha" class="rp-penuh" />
+                                <x-field name="alamat" label="Alamat rumah" :value="$dariProposal?->alamat" />
+                                <x-field name="alamat_usaha" label="Alamat usaha" :value="$dariProposal?->alamat_usaha" />
                             </div>
                     </x-form-bagian>
 
@@ -83,7 +85,7 @@
                                 <x-field name="tanggal_kontrak" label="Tanggal kontrak" jenis="date" wajib :value="now()->toDateString()" data-min-dari="#f-id_proposal" />
                                 <x-field name="mulai_cicil" label="Mulai cicil" jenis="date" wajib :value="now()->addMonth()->toDateString()" data-min-dari="#f-tanggal_kontrak" />
                                 <x-field name="no_briva" label="No. BRIVA" />
-                                <div>
+                                <div data-kunci-oleh="#f-id_proposal">
                                     <label for="f-pinjaman" class="mb-1.5 block text-sm font-medium text-slate-700">Pinjaman pokok <span class="text-inti-600">*</span></label>
                                     <div class="uang-bungkus relative">
                                         <span class="uang-rp">Rp</span>
@@ -110,7 +112,7 @@
                                     <p class="rp-hitung-nilai" x-text="rupiah(jasa())"></p></div>
                                 <div x-data="{ mc: '' }" x-init="const el = document.getElementById('f-mulai_cicil'); mc = el.value; el.addEventListener('change', () => mc = el.value); el.addEventListener('input', () => mc = el.value)">
                                     <p class="rp-hitung-label">Jatuh tempo</p>
-                                    <p class="rp-hitung-nilai" x-text="(() => { if (!mc) return '–'; const d = new Date(mc + 'T00:00:00'); const n = Math.max(1, +lama || 1); const t = new Date(d.getFullYear(), d.getMonth() + n - 1, 1); const akhir = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); t.setDate(Math.min(d.getDate(), akhir)); return t.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }); })()"></p></div>
+                                    <p class="rp-hitung-nilai" x-text="(() => { if (!mc) return '–'; const d = new Date(mc + 'T00:00:00'); const n = Math.max(1, +lama || 1); const t = new Date(d.getFullYear(), d.getMonth() + n - 1, 1); const akhir = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); t.setDate(Math.min(d.getDate(), akhir)); return t.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' }); })()"></p></div>
                             </div>
                     </x-form-bagian>
                 </div>
@@ -128,11 +130,12 @@
             <form method="POST" action="{{ route('kontrak.ubah', $ubah) }}">
                 @csrf @method('PUT')
                 @php $realisasiOtomatis = $ubah->penyaluran?->tanggal; @endphp
-                <x-form-bagian judul="Tanggal">
+                <x-form-bagian judul="Tanggal dan jangka waktu">
                     <div class="rp-grid rp-3">
                         <x-field name="tanggal_kontrak" label="Tanggal kontrak" jenis="date" wajib :value="$ubah->tglkontrak->toDateString()" />
                         <x-field name="mulai_cicil" label="Mulai cicil" jenis="date" wajib :value="$ubah->startcicil->toDateString()" data-min-dari="#f-tanggal_kontrak" />
-                        <x-field name="tanggal_realisasi" label="Tanggal realisasi" class="rp-penuh" jenis="date" :max="now()->toDateString()" :value="$ubah->tanggal_realisasi?->toDateString()"
+                        <x-field name="lama_bulan" label="Lama (bulan)" jenis="number" wajib :value="$ubah->lama_pinjam" />
+                        <x-field name="tanggal_realisasi" label="Tanggal realisasi" jenis="date" :max="now()->toDateString()" :value="$ubah->tanggal_realisasi?->toDateString()"
                                  hint="{{ $realisasiOtomatis ? 'Kosongkan = otomatis '.Fungsi::tanggal($realisasiOtomatis).' (tanggal penyaluran)' : 'Kosongkan = otomatis dari tanggal penyaluran dana' }}" />
                     </div>
                 </x-form-bagian>
@@ -140,15 +143,14 @@
                     <div class="rp-grid rp-3">
                         <x-field name="pinjaman" label="Pinjaman pokok" jenis="uang" wajib :value="$ubah->pinjpokok" :readonly="$sudahDisalurkan" />
                         <x-field name="persen_jasa" label="Jasa (%/thn)" jenis="number" step="1" wajib :value="$ubah->jasa" />
-                        <x-field name="lama_bulan" label="Lama (bulan)" jenis="number" wajib :value="$ubah->lama_pinjam" />
                         <div><span class="mb-1.5 block text-sm font-medium text-slate-700">Jasa sudah dibayar</span><p class="rp-tetap">{{ Fungsi::rupiah($ubah->angjasa) }}</p></div>
-                        <x-field name="no_briva" label="No. BRIVA" class="rp-penuh" :value="$ubah->VA" />
+                        <x-field name="no_briva" label="No. BRIVA" :value="$ubah->VA" />
                     </div>
                 </x-form-bagian>
                 <x-form-bagian judul="Status dan catatan">
                     <div class="rp-grid rp-3">
-                        <x-field name="status" label="Status" jenis="select" class="rp-penuh" wajib :kosong="false" :value="$ubah->status" :opsi="array_combine(\App\Http\Controllers\KontrakController::STATUS, \App\Http\Controllers\KontrakController::STATUS)" />
-                        <x-field name="catatan" label="Catatan" jenis="textarea" baris="2" :value="$ubah->catatan" class="rp-penuh" />
+                        <x-field name="status" label="Status" jenis="select" wajib :kosong="false" :value="$ubah->status" :opsi="array_combine(\App\Http\Controllers\KontrakController::STATUS, \App\Http\Controllers\KontrakController::STATUS)" />
+                        <x-field name="catatan" label="Catatan" jenis="textarea" baris="1" :value="$ubah->catatan" />
                     </div>
                 </x-form-bagian>
                 <div class="mt-6 flex justify-end gap-3">

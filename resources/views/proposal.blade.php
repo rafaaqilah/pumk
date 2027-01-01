@@ -13,20 +13,23 @@
     <div>
         @if (($halaman ?? 'daftar') === 'form')
             <x-slot:aksi><x-tombol :href="route('proposal')" varian="sekunder" ikon="kembali">Kembali ke daftar proposal</x-tombol></x-slot:aksi>
+            @if ($ubah?->kontrak)
+                <div class="tj-info-form">Proposal ini sudah menjadi kontrak <strong>{{ $ubah->kontrak->no_kontrak }}</strong>. Perubahan di sini otomatis dipakai juga di Survei, Kontrak, dan Mitra Binaan.</div>
+            @endif
             <x-form-satu :action="$ubah ? route('proposal.ubah', $ubah) : route('proposal.simpan')" :judul="$ubah ? 'Ubah proposal '.$ubah->nomor : 'Entry proposal'" :batal="route('proposal')" :simpan="$ubah ? 'Simpan perubahan' : 'Simpan proposal'">
                 <x-form-bagian judul="Pengajuan">
-                    <div class="rp-grid rp-3">
+                    <div class="rp-grid rp-tiga">
                         <x-field name="tanggal" label="Tanggal terima" jenis="date" wajib :value="$ubah?->tanggal?->toDateString() ?? now()->toDateString()" :max="now()->toDateString()" />
                         <x-field name="jenis" label="Jenis" jenis="select" wajib :kosong="false" :value="$ubah?->jenis" :opsi="['Baru' => 'Baru', 'Lanjutan' => 'Lanjutan']" />
-                        <x-field name="nilai_pengajuan" label="Jumlah pengajuan" class="rp-penuh" jenis="uang" wajib :value="$ubah?->nilai_pengajuan" />
+                        <x-field name="nilai_pengajuan" label="Jumlah pengajuan" jenis="uang" wajib :value="$ubah?->nilai_pengajuan" />
                     </div>
                 </x-form-bagian>
                 <x-form-bagian judul="Identitas pemohon">
-                    <div class="rp-grid rp-3">
-                        <x-field name="nama" label="Nama pemohon" class="rp-penuh" wajib :value="$ubah?->nama" />
+                    <div class="rp-grid">
+                        <x-field name="nama" label="Nama pemohon" wajib :value="$ubah?->nama" />
                         <x-field name="no_ktp" label="No. KTP" inputmode="numeric" :value="$ubah?->no_ktp" />
                         <x-field name="no_telp" label="No. telepon / WhatsApp" :value="$ubah?->no_telp" />
-                        <x-field name="alamat" label="Alamat rumah" class="rp-penuh" :value="$ubah?->alamat" />
+                        <x-field name="alamat" label="Alamat rumah" :value="$ubah?->alamat" />
                     </div>
                 </x-form-bagian>
                 <x-form-bagian judul="Usaha dan lokasi">
@@ -35,14 +38,14 @@
                         <x-field name="mulai_usaha" label="Mulai usaha" jenis="date" :max="now()->toDateString()" :value="$ubah?->mulai_usaha?->toDateString()" />
                         <x-field name="sektor" label="Sektor usaha" jenis="select" wajib :value="$ubah?->sektor" :opsi="array_combine(config('tjsl.sektor'), config('tjsl.sektor'))" />
                         <x-pilih-wilayah :provinsi="$ubah?->provinsi" :kabupaten="$ubah?->kabupaten" />
-                        <x-field name="alamat_usaha" label="Alamat usaha" class="rp-penuh" :value="$ubah?->alamat_usaha" />
+                        <x-field name="alamat_usaha" label="Alamat usaha" :value="$ubah?->alamat_usaha" />
                     </div>
                 </x-form-bagian>
             </x-form-satu>
         @elseif (($halaman ?? 'daftar') === 'keputusan' && $ops)
             @php
                 $survei = $putus->survei->first();
-                $nilaiAwal = $putus->nilai_disetujui ?? $survei?->nilai_rekomendasi ?? $putus->nilai_pengajuan;
+                $nilaiAwal = $putus->nilai_disetujui ?? $putus->nilai_pengajuan;
                 $keputusanAwal = old('keputusan', in_array($putus->status, ['Diterima', 'Ditolak'], true) ? $putus->status : '');
             @endphp
             <x-slot:aksi><x-tombol :href="route('proposal')" varian="sekunder" ikon="kembali">Kembali ke daftar proposal</x-tombol></x-slot:aksi>
@@ -60,7 +63,7 @@
                     @if ($survei)
                         <dl class="space-y-2 text-sm">
                             <div class="flex justify-between gap-4"><dt class="text-slate-500">Tanggal · petugas</dt><dd class="text-right">{{ Fungsi::tanggal($survei->tanggal) }} · {{ $survei->nama_petugas }}</dd></div>
-                            <div class="flex justify-between gap-4 border-t border-slate-100 pt-2"><dt class="text-slate-500">Usulan pinjaman</dt><dd class="text-right font-semibold tabular-nums text-navy-800">{{ $survei->nilai_rekomendasi ? Fungsi::rupiah($survei->nilai_rekomendasi) : '–' }}</dd></div>
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">Mulai usaha</dt><dd class="text-right">{{ $survei->mulai_usaha ? Fungsi::tanggal($survei->mulai_usaha) : '–' }}</dd></div>
                         </dl>
                         @if ($survei->catatan)<p class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">{{ $survei->catatan }}</p>@endif
                     @endif
@@ -87,7 +90,7 @@
                                  :max="now()->toDateString()" :min="$survei?->tanggal?->toDateString()" hint="Tidak boleh sebelum tanggal survei" />
                         <div x-show="keputusan === 'Diterima'" x-cloak>
                             <x-field name="nilai_disetujui" label="Nilai yang disetujui" jenis="uang" :value="$nilaiAwal" x-bind:required="keputusan === 'Diterima'"
-                                     hint="Maksimal {{ Fungsi::rupiah((string) config('tjsl.maks_pinjaman')) }}. Terisi dari usulan pinjaman survei / jumlah pengajuan, ubah sesuai keputusan." />
+                                     hint="Maksimal {{ Fungsi::rupiah((string) config('tjsl.maks_pinjaman')) }}. Terisi dari jumlah pengajuan, ubah sesuai keputusan." />
                         </div>
                         <x-field name="catatan_kelayakan" label="Catatan / alasan" jenis="textarea" :value="$putus->catatan_kelayakan" x-bind:required="keputusan === 'Ditolak'"
                                  hint="Wajib diisi bila ditolak" />

@@ -278,7 +278,7 @@ class AlurTjslTest extends TestCase
     {
         $this->actingAs($this->pengguna('ops01'));
         foreach (['/proposal/tambah' => ['Pengajuan', 'Identitas pemohon', 'Usaha dan lokasi'], '/survei/tambah' => ['Proposal dan petugas', 'Hasil survei'],
-            '/kontrak/tambah' => ['Data Mitra Binaan', 'Ketentuan pinjaman'], '/jaminan/tambah' => ['Kontrak dan jaminan', 'Tanggal dan keterangan'], '/kontrak/6001/ubah' => ['Ketentuan pinjaman', 'Status dan catatan']] as $url => $bagian) {
+            '/kontrak/tambah' => ['Data Mitra Binaan', 'Ketentuan pinjaman'], '/jaminan/tambah' => ['Kontrak dan jaminan', 'Penyimpanan'], '/kontrak/6001/ubah' => ['Ketentuan pinjaman', 'Status dan catatan']] as $url => $bagian) {
             $this->get($url)->assertOk()->assertSeeInOrder($bagian)->assertDontSee('Sebelumnya')->assertDontSee('x-show="langkah', false);
         }
         $this->from('/proposal/tambah')->followingRedirects()->post('/proposal', ['nama' => ''])->assertOk()->assertSee('pesan-galat', false);
@@ -403,7 +403,7 @@ class AlurTjslTest extends TestCase
         $this->post('/proposal', ['tanggal' => now()->toDateString(), 'nama' => 'Salah Wilayah', 'provinsi' => 'Banten', 'kabupaten' => 'Kab. Garut',
             'sektor' => 'Jasa', 'jenis' => 'Baru', 'nilai_pengajuan' => '1000'])->assertSessionHasErrors('kabupaten');
 
-        $this->post('/survei', ['id_proposal' => $proposal->id, 'tanggal' => now()->toDateString(), 'petugas' => 'Petugas', 'rekomendasi' => 'Layak'])
+        $this->post('/survei', ['id_proposal' => $proposal->id, 'tanggal' => now()->toDateString(), 'petugas' => 'Petugas'])
             ->assertSessionHasNoErrors();
         $keputusan = ['keputusan' => 'Diterima', 'tanggal_keputusan' => now()->toDateString(), 'nilai_disetujui' => '15.000.000'];
         $this->actingAs($this->pengguna('manager01'))->post("/proposal/{$proposal->id}/keputusan", $keputusan)->assertForbidden();
@@ -424,13 +424,14 @@ class AlurTjslTest extends TestCase
         $p = Proposal::query()->where('nama', 'Calon Mulai')->firstOrFail();
         $this->assertSame('2019-03-01', $p->mulai_usaha->toDateString());
 
-        // Terbawa ke survei; bila hasil survei berbeda, proposal ikut hasil survei
+        // Terbawa ke survei dan dikunci: isian dari form survei diabaikan
         $this->get("/survei/tambah?proposal={$p->id}")->assertOk()->assertSee('value="2019-03-01"', false);
         $survei = ['id_proposal' => $p->id, 'tanggal' => now()->toDateString(), 'petugas' => 'Petugas'];
         $this->post('/survei', $survei)->assertSessionHasNoErrors();
         $this->assertSame('2019-03-01', $p->survei()->latest('id')->first()->mulai_usaha->toDateString());
         $this->post('/survei', $survei + ['mulai_usaha' => '2018-05-01'])->assertSessionHasNoErrors();
-        $this->assertSame('2018-05-01', $p->fresh()->mulai_usaha->toDateString());
+        $this->assertSame('2019-03-01', $p->survei()->latest('id')->first()->mulai_usaha->toDateString());
+        $this->assertSame('2019-03-01', $p->fresh()->mulai_usaha->toDateString());
 
         $this->post("/proposal/{$p->id}/ubah", $isi + ['mulai_usaha' => '2017-01-01'])->assertSessionHasNoErrors();
         $this->assertSame('2017-01-01', $p->survei()->latest('id')->first()->mulai_usaha->toDateString());
@@ -438,9 +439,46 @@ class AlurTjslTest extends TestCase
         $this->get("/kontrak/tambah?proposal={$p->id}")->assertOk()->assertSee('value="2017-01-01"', false);
         $this->get("/proposal/{$p->id}/lihat")->assertOk()->assertSee('Mulai usaha');
 
+        // Kontrak dari proposal: data mitra dan pinjaman diambil dari proposal walau isian form diubah
+        $kontrak = ['no_kontrak' => '7300', 'id_proposal' => $p->id, 'nama_mitra' => 'Nama Diubah', 'sektor' => 'Jasa', 'provinsi' => 'Jawa Barat', 'kabupaten' => 'Kab. Garut', 'mulai_usaha' => '2001-01-01',
+            'pinjaman' => '1.000.000', 'tanggal_kontrak' => now()->toDateString(), 'mulai_cicil' => now()->addMonth()->toDateString(), 'lama_bulan' => 12, 'persen_jasa' => 3];
+        $this->post('/kontrak', $kontrak)->assertSessionHasNoErrors();
+        $m = Mitra::nomorAtauGagal('7300');
+        $this->assertSame(['Calon Mulai', 'Perdagangan', 'Banten', 'Kab. Lebak', '2017-01-01'], [$m->nama_peminjam, $m->sektor, $m->provinsi, $m->kabupaten, $m->mulai_usaha->toDateString()]);
+        $this->assertSame(Fungsi::sen('15.000.000'), Fungsi::sen($m->pinjpokok));
+        // Data mitra dari proposal hanya diubah di menu Proposal, lalu ikut berubah di Mitra Binaan
+        $this->get('/mitra-binaan/7300/ubah')->assertRedirect("/proposal/{$p->id}/ubah");
+        $this->put('/mitra-binaan/7300', $kontrak)->assertSessionHas('galat');
+        $this->assertSame('Calon Mulai', $m->fresh()->nama_peminjam);
+        $this->get("/proposal/{$p->id}/ubah")->assertOk()->assertSee('sudah menjadi kontrak');
+        $this->post("/proposal/{$p->id}/ubah", ['nama' => 'Calon Benar'] + $isi + ['mulai_usaha' => '2017-01-01'])->assertSessionHasNoErrors();
+        $this->assertSame('Calon Benar', $m->fresh()->nama_peminjam);
+
         // Boleh kosong
         $this->post('/proposal', ['nama' => 'Tanpa Mulai'] + $isi)->assertSessionHasNoErrors();
         $this->assertNull(Proposal::query()->where('nama', 'Tanpa Mulai')->firstOrFail()->mulai_usaha);
+    }
+
+    public function test_nama_jaminan_wajib_dan_form_kosong_tetap_tampil(): void
+    {
+        $this->actingAs($this->pengguna('ops01'));
+        $isi = ['no_kontrak' => '6001', 'jenis' => 'BPKB Motor', 'tanggal_terima' => now()->toDateString()];
+        $this->post('/jaminan', $isi)->assertSessionHasErrors('nama_jaminan');
+        $this->post('/jaminan', $isi + ['nama_jaminan' => 'BPKB Motor Uji'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('jaminan', ['nama_jaminan' => 'BPKB Motor Uji']);
+        $this->get('/jaminan?cari=Motor+Uji')->assertOk()->assertSee('BPKB Motor Uji');
+        // Jaminan lama yang namanya tidak tercatat tetap bisa diubah
+        $lama = Mitra::nomor('6001')->daftarJaminan()->whereNull('nama_jaminan')->firstOrFail();
+        $this->post("/jaminan/{$lama->id}/ubah", ['jenis' => $lama->jenis, 'tanggal_terima' => $lama->tanggal_terima?->toDateString()])->assertSessionHasNoErrors();
+
+        // Tanpa proposal yang menunggu: isian survei tetap tampil, tombol simpan dimatikan
+        Proposal::query()->whereIn('status', ['Diajukan', 'Disurvei'])->update(['status' => 'Ditolak']);
+        $this->get('/survei/tambah')->assertOk()->assertSee('Belum ada proposal yang menunggu survei')->assertSee('name="catatan"', false)->assertSee('x-bind:disabled="true"', false);
+        $this->get('/penyaluran/tambah')->assertOk()->assertSee('name="no_rekening_tujuan"', false);
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('survei', 'nilai_rekomendasi'));
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumns('jaminan', ['nomor_dokumen']));
+        $this->get('/mitra-binaan/6001/lihat')->assertOk()->assertSee('BPKB Motor Uji');
+        $this->get('/kartu-piutang?kontrak=6001')->assertOk();
     }
 
     public function test_jaminan_hanya_kembali_bila_lunas(): void

@@ -421,8 +421,8 @@
                             <span class="pm-pil {{ $kelas }}">{{ $teks }}</span>
                         </div>
                         <dl>
-                            <div><dt>Tanggal transfer</dt><dd>{{ F::tanggal($k->tanggal_bayar, 'd M Y') }}</dd></div>
-                            <div><dt>Dikirim</dt><dd>{{ F::tanggal($k->created_at, 'd M Y H:i') }}</dd></div>
+                            <div><dt>Tanggal transfer</dt><dd>{{ F::tanggal($k->tanggal_bayar, 'd/m/Y') }}</dd></div>
+                            <div><dt>Dikirim</dt><dd>{{ F::tanggal($k->created_at, 'd/m/Y H:i') }}</dd></div>
                         </dl>
                         @if ($k->status === 'Ditolak' && $k->alasan_tolak)<p class="pk-riwayat-tolak">Alasan: {{ $k->alasan_tolak }}</p>@endif
                         <a href="{{ route('portal.bukti', $k) }}" target="_blank" class="pk-riwayat-bukti">Lihat bukti</a>
@@ -538,7 +538,7 @@
                     <div class="ks-item-atas">
                         <div class="ks-pengirim">
                             <span class="ks-av ks-av-saya">{{ mb_strtoupper(mb_substr((string) $namaSaya, 0, 1)) }}</span>
-                            <div><p class="ks-nama">Anda</p><p class="ks-waktu">{{ F::tanggal($k->created_at, 'd M Y · H:i') }}</p></div>
+                            <div><p class="ks-nama">Anda</p><p class="ks-waktu">{{ F::tanggal($k->created_at, 'd/m/Y · H:i') }}</p></div>
                         </div>
                         <span class="pm-pil pm-pil-titik {{ $sudah ? 'pm-pil-hijau' : 'pm-pil-biru' }}">{{ $sudah ? 'Ditanggapi' : 'Menunggu tanggapan' }}</span>
                     </div>
@@ -548,7 +548,7 @@
                         <div class="ks-balas">
                             <div class="ks-pengirim">
                                 <span class="ks-av ks-av-tjsl"><img src="{{ asset('img/logo-inti.png') }}" alt=""></span>
-                                <div><p class="ks-nama">Tim TJSL PT INTI</p><p class="ks-waktu">{{ $k->updated_at ? F::tanggal($k->updated_at, 'd M Y · H:i') : '' }}</p></div>
+                                <div><p class="ks-nama">Tim TJSL PT INTI</p><p class="ks-waktu">{{ $k->updated_at ? F::tanggal($k->updated_at, 'd/m/Y · H:i') : '' }}</p></div>
                             </div>
                             <div class="ks-gelembung" style="margin-top: 10px">{{ $k->tanggapan }}</div>
                         </div>

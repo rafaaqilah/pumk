@@ -75,8 +75,12 @@ class MitraBinaanController extends Controller
     }
 
     /** Halaman form ubah (masih di menu yang sama). */
-    public function ubahForm(Request $request, Mitra $kontrak): View
+    public function ubahForm(Request $request, Mitra $kontrak): View|RedirectResponse
     {
+        // Mitra dari proposal: datanya diubah di tempat asalnya, menu Proposal
+        if ($kontrak->id_proposal) {
+            return redirect()->route('proposal.edit', $kontrak->id_proposal);
+        }
         $request->merge(['ubah' => $kontrak->no_kontrak]);
 
         return $this->index($request)->with('halaman', 'form');
@@ -84,6 +88,9 @@ class MitraBinaanController extends Controller
 
     public function ubah(Request $request, Mitra $kontrak): RedirectResponse
     {
+        if ($kontrak->id_proposal) {
+            return redirect()->route('proposal.edit', $kontrak->id_proposal)->with('galat', 'Data mitra ini berasal dari proposal, jadi diubah di menu Proposal.');
+        }
         $data = $request->validate(self::aturanIdentitas($request), [
             'kabupaten.in' => 'Kabupaten/kota tidak sesuai provinsi yang dipilih.',
         ]);

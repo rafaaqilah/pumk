@@ -120,7 +120,7 @@
                     @forelse ($m->daftarJaminan as $j)
                         <tr>
                             <td>{{ $j->jenis }}</td>
-                            <td>{{ collect([$j->nomor_dokumen ? 'No. '.$j->nomor_dokumen : null, $j->atas_nama ? 'a.n. '.$j->atas_nama : null, $j->keterangan])->filter()->join(' · ') ?: '–' }}</td>
+                            <td>{{ collect([$j->nama_jaminan, $j->keterangan])->filter()->join(' · ') ?: '–' }}</td>
                             <td>{{ $j->tempat_simpan ?: '–' }}</td>
                             <td>{{ $j->alamat_jaminan ?: '–' }}</td>
                             <td>{{ Fungsi::tanggal($j->tanggal_terima) }}</td>

@@ -40,16 +40,18 @@
                       x-on:submit="kirim = true">
                     @csrf
                     <input type="hidden" name="token" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
-                    <div class="grid gap-4 md:grid-cols-2">
+                    <div class="rp-grid rp-tiga">
                         <x-field name="tanggal" label="Tanggal" jenis="date" wajib :value="now()->toDateString()" :max="now()->toDateString()" x-model="tanggal" />
                         <x-field name="jenis" label="Jenis jurnal" jenis="select" wajib :kosong="false" x-model="jenis" :opsi="array_combine(Jurnal::JENIS, Jurnal::JENIS)" />
-                        <x-field name="no_kontrak" label="Nomor kontrak" jenis="select" kosong="— Tanpa kontrak —" data-cari="Cari nomor kontrak atau nama…" :opsi="$pilihanKontrak->mapWithKeys(fn ($k) => [$k->no_kontrak => $k->no_kontrak.' · '.$k->nama_peminjam])->all()" />
                         <div>
                             <span class="mb-1.5 block text-sm font-medium text-slate-700">No Bukti</span>
                             <p class="rp-tetap font-mono" x-text="nomor || 'Otomatis'">Otomatis</p>
                             <p class="hint-isian mt-1.5 text-xs text-slate-500">Perkiraan. Nomor final ditetapkan saat disimpan.</p>
                         </div>
-                        <x-field name="keterangan" label="Keterangan" wajib class="md:col-span-2" />
+                    </div>
+                    <div class="rp-grid" style="margin-top: 16px">
+                        <x-field name="no_kontrak" label="Nomor kontrak" jenis="select" kosong="— Tanpa kontrak —" data-cari="Cari nomor kontrak atau nama…" :opsi="$pilihanKontrak->mapWithKeys(fn ($k) => [$k->no_kontrak => $k->no_kontrak.' · '.$k->nama_peminjam])->all()" />
+                        <x-field name="keterangan" label="Keterangan" wajib />
                     </div>
                     <p class="mt-3 rounded-xl bg-navy-50 px-4 py-2 text-xs text-navy-700" x-text="contoh[jenis]"></p>
 

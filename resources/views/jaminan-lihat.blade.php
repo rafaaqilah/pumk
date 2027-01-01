@@ -20,7 +20,7 @@
             </x-slot:aksi>
             <dl class="text-sm">
                 @foreach ([
-                    ['Jenis jaminan', $j->jenis], ['Tempat simpan', $j->tempat_simpan ?: '–'], ['Alamat jaminan', $j->alamat_jaminan ?: '–'],
+                    ['Nama jaminan', $j->nama_jaminan ?: '–'], ['Jenis jaminan', $j->jenis], ['Tempat simpan', $j->tempat_simpan ?: '–'], ['Alamat jaminan', $j->alamat_jaminan ?: '–'],
                     ['Tanggal masuk', Fungsi::tanggal($j->tanggal_terima)], ['Tanggal pengambilan', $j->tanggal_kembali ? Fungsi::tanggal($j->tanggal_kembali) : ($j->status === 'Disimpan' ? 'Masih disimpan' : 'Tidak tercatat')],
                     ['Keterangan', $j->keterangan ?: '–'],
                 ] as [$lbl, $isi])

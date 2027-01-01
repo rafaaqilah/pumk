@@ -3,12 +3,12 @@
     @if (($halaman ?? 'daftar') === 'form')
     <x-slot:aksi><x-tombol :href="route('pengguna')" varian="sekunder" ikon="kembali">Kembali ke daftar pengguna</x-tombol></x-slot:aksi>
     <x-kartu judul="Tambah pengguna Tim TJSL" class="mb-6">
-        <form method="POST" action="{{ route('pengguna.simpan') }}" class="grid gap-4 md:grid-cols-2">
+        <form method="POST" action="{{ route('pengguna.simpan') }}" class="rp-grid rp-tiga">
             @csrf
             <x-field name="nama" label="Nama" wajib />
             <x-field name="username" label="Username" wajib />
             <x-field name="peran" label="Peran" jenis="select" wajib :opsi="array_combine($p = [User::UNIT, User::MANAGER, User::VP, User::ADMIN], $p)" />
-            <div class="flex items-end justify-end"><x-tombol type="submit" ikon="tambah">Buat akun</x-tombol></div>
+            <div class="rp-penuh flex justify-end"><x-tombol type="submit" ikon="tambah">Buat akun</x-tombol></div>
         </form>
     </x-kartu>
     @else

@@ -7,26 +7,27 @@
             <x-form-bagian judul="Kontrak dan jaminan">
                 <div class="rp-grid">
                     @if ($ubah)
-                        <div class="rp-penuh">
+                        <div>
                             <span class="mb-1.5 block text-sm font-medium text-slate-700">Kontrak</span>
                             <p class="rp-tetap">{{ $ubah->no_kontrak }} · {{ $ubah->kontrak->nama_peminjam }}</p>
                         </div>
                     @else
-                        <x-field name="no_kontrak" label="Kontrak" jenis="select" wajib :value="request('kontrak')" class="rp-penuh" data-cari="Cari nomor kontrak atau nama mitra…"
+                        <x-field name="no_kontrak" label="Kontrak" jenis="select" wajib :value="request('kontrak')" data-cari="Cari nomor kontrak atau nama mitra…"
                                  data-hampa="Semua kontrak aktif sudah punya jaminan."
                                  :opsi="$pilihanKontrak->mapWithKeys(fn ($k) => [$k->no_kontrak => $k->no_kontrak.' · '.$k->nama_peminjam])->all()" />
                     @endif
+                    <x-field name="nama_jaminan" label="Nama jaminan" :wajib="! $ubah || $ubah->nama_jaminan" maxlength="150" :value="$ubah?->nama_jaminan" placeholder="Mis. BPKB Honda Beat D 1234 AB" />
                     <x-field name="jenis" label="Jenis jaminan" wajib list="daftar-jenis-jaminan" :value="$ubah?->jenis" />
                     <datalist id="daftar-jenis-jaminan"><option value="BPKB Motor"><option value="BPKB Mobil"><option value="Sertifikat Tanah"><option value="Akta Jual Beli"><option value="Girik"></datalist>
-                    <x-field name="tempat_simpan" label="Tempat simpan" :value="$ubah?->tempat_simpan" />
-                    <x-field name="alamat_jaminan" label="Alamat jaminan" :value="$ubah?->alamat_jaminan" class="rp-penuh" />
+                    <x-field name="alamat_jaminan" label="Alamat jaminan" :value="$ubah?->alamat_jaminan" />
                 </div>
             </x-form-bagian>
-            <x-form-bagian judul="Tanggal dan keterangan">
+            <x-form-bagian judul="Penyimpanan">
                 <div class="rp-grid">
                     <x-field name="tanggal_terima" label="Tanggal masuk" jenis="date" :wajib="! $ubah || $ubah->tanggal_terima" :value="$ubah ? $ubah->tanggal_terima?->toDateString() : now()->toDateString()" :hint="$ubah && ! $ubah->tanggal_terima ? 'Tidak tercatat di data lama. Isi hanya bila tanggalnya pasti.' : null" :max="now()->toDateString()" />
                     <x-field name="tanggal_kembali" label="Tanggal pengambilan" jenis="date" :value="$ubah?->tanggal_kembali?->toDateString()" :max="now()->toDateString()" data-min-dari="#f-tanggal_terima" />
-                    <x-field name="keterangan" label="Keterangan" class="rp-penuh" :value="$ubah?->keterangan" />
+                    <x-field name="tempat_simpan" label="Tempat simpan" :value="$ubah?->tempat_simpan" />
+                    <x-field name="keterangan" label="Keterangan" :value="$ubah?->keterangan" />
                 </div>
             </x-form-bagian>
         </x-form-satu>
@@ -43,12 +44,13 @@
         </form>
         <div class="overflow-x-auto">
             <table class="tabel">
-                <thead><tr><th>Kontrak</th><th>Jenis jaminan</th><th>Tanggal masuk</th><th>Status</th><th class="aksi">Aksi</th></tr></thead>
+                <thead><tr><th>Kontrak</th><th>Nama jaminan</th><th>Jenis</th><th>Tanggal masuk</th><th>Status</th><th class="aksi">Aksi</th></tr></thead>
                 <tbody>
                     @forelse ($daftarJaminan as $j)
                         <tr>
                             <td><a href="{{ route('jaminan.lihat', $j) }}" class="tautan font-semibold">{{ $j->no_kontrak }}</a><p class="rp-sub">{{ $j->kontrak->nama_peminjam }}</p></td>
-                            <td><a href="{{ route('jaminan.lihat', $j) }}" class="rp-utama hover:underline">{{ $j->jenis }}</a></td>
+                            <td><a href="{{ route('jaminan.lihat', $j) }}" class="rp-utama hover:underline">{{ $j->nama_jaminan ?: '–' }}</a></td>
+                            <td>{{ $j->jenis }}</td>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($j->tanggal_terima) }}</td>
                             <td>@if ($j->tanggal_kembali)<x-status nilai="Dikembalikan">Diambil {{ Fungsi::tanggal($j->tanggal_kembali) }}</x-status>@else<x-status :nilai="$j->status" />@endif</td>
                             <td class="aksi" x-data="{ catat: false }">
@@ -74,7 +76,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Belum ada jaminan.</x-kosong></td></tr>
+                        <tr><td colspan="6" class="py-10 text-center text-slate-500"><x-kosong ikon="cari">Belum ada jaminan.</x-kosong></td></tr>
                     @endforelse
                 </tbody>
             </table>

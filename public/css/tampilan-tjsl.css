@@ -605,6 +605,28 @@ textarea.pk-isian { height: auto; padding: 12px 14px; }
     .tj .rp-kartu-ringkas .rp-kr-nilai { font-size: 1.4rem; white-space: nowrap; }
     .tj .tj-wilayah { white-space: nowrap; }
     .tj .rp-grid.rp-3, .tj .rp-grid.rp-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* Form: semua isian sama lebar dan sama tinggi; tiga isian = tiga kolom */
+    .tj .rp-grid { align-items: start; }
+    @media (min-width: 900px) { .tj .rp-grid.rp-tiga { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    /* Isian terkunci: data dari proses sebelumnya, hanya bisa dibaca */
+    .tj .pm-konten .rp-grid input[readonly]:not(.tgl-asli), .tj .pm-konten .rp-grid select:disabled:not(.pc-bungkus > select), .tj .pm-konten .rp-grid .pc-tombol:disabled {
+        background-color: #EEF2F7 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748B' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 14px center !important; background-size: 16px 16px !important;
+        padding-right: 42px !important; color: #334155 !important; opacity: 1 !important; cursor: not-allowed; appearance: none; box-shadow: inset 0 0 0 1.5px #D5DDE8 !important; }
+    .tj .pc-tombol:disabled .pc-panah, .tj .tgl-teks[readonly] ~ .tgl-ikon { display: none; }
+    .tj .tgl-teks[readonly] ~ input.tgl-asli { pointer-events: none; }
+
+    /* Tab tahap (menu Survei) */
+    .tj .tj-tab-atas { display: flow-root; padding: 20px 22px 4px; }
+    .tj .tj-tab { display: flex; gap: 4px; padding: 5px; border-radius: 16px; background: #EEF2F8; width: fit-content; max-width: 100%; overflow-x: auto; }
+    .tj .tj-tab a { display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; padding: 10px 20px; font-size: 14px; font-weight: 600; color: #475569; white-space: nowrap; }
+    .tj .tj-tab a:hover { color: #1B2A6B; }
+    .tj .tj-tab a[aria-current] { background: #1B2A6B; color: #fff; }
+    .tj .tj-tab-angka { min-width: 22px; border-radius: 9999px; background: #DC2626; padding: 1px 7px; text-align: center; font-size: 12px; font-weight: 700; line-height: 20px; color: #fff; }
+    @media (max-width: 639px) { .tj .tj-tab-atas { padding: 14px 16px 2px; } .tj .tj-tab { width: 100%; } .tj .tj-tab a { flex: 1 1 0; justify-content: center; gap: 5px; padding: 8px 6px; font-size: 12.5px; line-height: 1.3; text-align: center; white-space: normal; } }
+    .tj .tj-info-form { margin-bottom: 18px; border-radius: 16px; background: #FFF8EB; padding: 14px 18px; font-size: 14px; line-height: 1.55; color: #7A4B05; box-shadow: inset 0 0 0 1px #F6DDAE; }
+    .tj textarea[rows='1'] { min-height: 46px; field-sizing: content; }
+    .tj .rp-grid > div > span.block.font-medium:first-child { font-size: 13.5px; font-weight: 700; color: #14215A; letter-spacing: -.01em; }
+    .tj .pm-konten .rp-grid input[type=file]:not(.sr-only) { height: 46px; padding-top: 7px; padding-bottom: 7px; }
     .tj td:has(> .tj-kosong) { padding: 0 !important; background: #fff; }
     .tj .tj-filter .tj-kanan { margin-left: auto; }
 

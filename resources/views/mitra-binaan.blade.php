@@ -14,26 +14,25 @@
                 <form method="POST" action="{{ route('mitra.ubah', $ubah) }}">
                     @csrf @method('PUT')
                     <div class="rp-kelompok">
-                        <div class="rp-bagian-judul"><div><p class="rp-judul">Identitas</p><p class="rp-ket">No. kontrak (ID Mitra) tidak bisa diubah</p></div></div>
+                        <div class="rp-bagian-judul"><div><p class="rp-judul">Identitas</p><p class="rp-ket">No. kontrak {{ $ubah->no_kontrak }} tidak bisa diubah</p></div></div>
                         <div class="rp-grid rp-3">
-                            <div><span class="mb-1.5 block text-sm font-medium text-slate-700">ID Mitra (No. kontrak)</span><p class="rp-tetap">{{ $ubah->no_kontrak }}</p></div>
                             <x-field name="nama_mitra" label="Nama pemilik" wajib :value="$ubah->nama_peminjam" />
                             <x-field name="no_ktp" label="No. KTP" inputmode="numeric" :value="$ubah->ktp" />
                             <x-field name="no_telp" label="No. telepon / WhatsApp" :value="$ubah->hp" />
-                            <x-field name="alamat" label="Alamat rumah" :value="$ubah->alamat_rumah" class="rp-2" />
+                            <x-field name="alamat" label="Alamat rumah" :value="$ubah->alamat_rumah" />
                         </div>
                     </div>
                     <div class="rp-kelompok">
                         <div class="rp-bagian-judul"><div><p class="rp-judul">Usaha &amp; lokasi</p><p class="rp-ket">Lokasi = kabupaten/kota dan provinsi</p></div></div>
                         <div class="rp-grid rp-3">
-                            <x-field name="nama_usaha" label="Nama perusahaan / usaha" class="rp-penuh" :value="$ubah->namaPerusahaan" />
+                            <x-field name="nama_usaha" label="Nama perusahaan / usaha" :value="$ubah->namaPerusahaan" />
                             <x-field name="sektor" label="Sektor usaha" jenis="select" wajib :value="$ubah->sektor" :opsi="array_combine(config('tjsl.sektor'), config('tjsl.sektor'))" />
                             <x-field name="mulai_usaha" label="Mulai usaha" jenis="date" :max="now()->toDateString()" :value="$ubah->mulai_usaha?->toDateString()" />
                             <x-pilih-wilayah :provinsi="$ubah->provinsi" :kabupaten="$ubah->kabupaten" />
-                            <x-field name="alamat_usaha" label="Alamat usaha" :value="$ubah->alamat_usaha" class="rp-penuh" />
+                            <x-field name="alamat_usaha" label="Alamat usaha" :value="$ubah->alamat_usaha" />
                         </div>
                     </div>
-                    <p class="mt-4 rounded-xl px-4 py-2.5 text-sm" style="background:#EFF6FF;color:#1E3A8A;box-shadow:inset 0 0 0 1px #BFDBFE">Perubahan di sini ikut memperbarui data proposal asal{{ $ubah->id_proposal ? ' ('.($ubah->proposal?->nomor ?? '').')' : '' }} dan nama akun Portal Mitra, supaya data di semua menu tetap sama.</p>
+                    <p class="mt-4 rounded-xl px-4 py-2.5 text-sm" style="background:#EFF6FF;color:#1E3A8A;box-shadow:inset 0 0 0 1px #BFDBFE">Perubahan di sini ikut memperbarui nama akun Portal Mitra, supaya data di semua menu tetap sama.</p>
                     <div class="rp-kaki-form">
                         <x-tombol :href="route('mitra.lihat', $ubah)" varian="sekunder">Batal</x-tombol>
                         <x-tombol type="submit" ikon="centang">Simpan perubahan</x-tombol>

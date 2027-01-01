@@ -67,7 +67,6 @@
                     <dl class="text-sm">
                         @foreach ([
                             ['Tanggal survei', Fungsi::tanggal($sv->tanggal)], ['Petugas', $sv->nama_petugas], ['Mulai usaha', $sv->mulai_usaha ? Fungsi::tanggal($sv->mulai_usaha) : '–'],
-                            ['Usulan pinjaman', $sv->nilai_rekomendasi ? Fungsi::rupiah($sv->nilai_rekomendasi) : '–'],
                         ] as [$lbl, $isi])
                             <div class="flex justify-between gap-4 border-b border-slate-100 py-2"><dt class="text-slate-500">{{ $lbl }}</dt><dd class="text-right font-medium text-slate-800">{{ $isi }}</dd></div>
                         @endforeach

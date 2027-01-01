@@ -233,11 +233,11 @@ class Survei extends Model
 {
     protected $table = 'survei';
 
-    protected $fillable = ['id_proposal', 'tanggal', 'petugas', 'petugas_2', 'mulai_usaha', 'omzet_bulanan', 'rekomendasi', 'nilai_rekomendasi', 'catatan'];
+    protected $fillable = ['id_proposal', 'tanggal', 'petugas', 'petugas_2', 'mulai_usaha', 'catatan'];
 
     protected function casts(): array
     {
-        return ['tanggal' => 'date', 'mulai_usaha' => 'date', 'omzet_bulanan' => 'decimal:2', 'nilai_rekomendasi' => 'decimal:2'];
+        return ['tanggal' => 'date', 'mulai_usaha' => 'date'];
     }
 
     public function proposal(): BelongsTo
@@ -583,7 +583,7 @@ class Jaminan extends Model
 {
     protected $table = 'jaminan';
 
-    protected $fillable = ['id_mitra', 'jenis', 'nomor_dokumen', 'atas_nama', 'nilai_taksiran', 'tanggal_terima', 'tanggal_kembali', 'tempat_simpan', 'alamat_jaminan'];
+    protected $fillable = ['id_mitra', 'nama_jaminan', 'jenis', 'tanggal_terima', 'tanggal_kembali', 'tempat_simpan', 'alamat_jaminan'];
 
     /** Jaminan lama PKBL tidak punya tanggal masuk dan catatan pengembalian, jadi tidak dianggap masih disimpan. */
     public function getStatusAttribute(): string
@@ -599,7 +599,7 @@ class Jaminan extends Model
 
     protected function casts(): array
     {
-        return ['tanggal_terima' => 'date', 'tanggal_kembali' => 'date', 'nilai_taksiran' => 'decimal:2'];
+        return ['tanggal_terima' => 'date', 'tanggal_kembali' => 'date'];
     }
 
     public function kontrak(): BelongsTo

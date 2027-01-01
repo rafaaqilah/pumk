@@ -40,7 +40,7 @@
     $jumlahJasa = $angsuran->sum('jasa') + $jasaAwal;
     $jumlahLebih = $angsuran->sum('lebih');
 
-    $jaminan = $k->daftarJaminan->map(fn ($j) => trim($j->jenis.' '.($j->nomor_dokumen ? 'No. '.$j->nomor_dokumen : '').($j->atas_nama ? ' a.n. '.$j->atas_nama : '')))->filter()->join('; ');
+    $jaminan = $k->daftarJaminan->map(fn ($j) => $j->nama_jaminan ?: $j->jenis)->filter()->join('; ');
     $jaminan = trim((string) $k->getAttribute('jaminan')) ?: $jaminan;
     $statusBinaan = trim((string) $k->barulanjutan) !== '' ? ucfirst(strtolower(trim($k->barulanjutan))) : $k->proposal?->jenis;
     $angka = fn (int $sen) => Fungsi::angka($sen);

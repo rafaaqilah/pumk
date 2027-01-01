@@ -82,13 +82,10 @@ class SurveiController extends Controller
             'tanggal' => ['required', 'date', 'before_or_equal:today', Mitra::setelahPkbl()],
             'petugas' => ['required', 'string', 'max:100'],
             'petugas_2' => ['nullable', 'string', 'max:100', 'different:petugas'],
-            'mulai_usaha' => ['nullable', 'date', 'before_or_equal:today'],
-            'nilai_rekomendasi' => ['nullable', 'string', 'max:30'],
             'catatan' => ['nullable', 'string', 'max:2000'],
         ], [
             'id_proposal.exists' => 'Proposal tidak ditemukan atau sudah diputuskan.',
             'petugas_2.different' => 'Nama petugas 2 tidak boleh sama dengan petugas 1.',
-            'mulai_usaha.before_or_equal' => 'Tanggal mulai usaha tidak boleh melewati hari ini.',
         ]);
 
         // Urutan alur: survei tidak boleh dicatat sebelum tanggal proposal diterima
@@ -99,13 +96,12 @@ class SurveiController extends Controller
 
         $proposal = DB::transaction(function () use ($data) {
             $proposal = Proposal::query()->lockForUpdate()->findOrFail($data['id_proposal']);
-            $mulaiUsaha = $data['mulai_usaha'] ?? $proposal->mulai_usaha?->toDateString();
+            // Mulai usaha selalu diambil dari proposal; perubahannya hanya lewat menu Proposal
             Survei::create(array_merge($data, [
-                'mulai_usaha' => $mulaiUsaha,
-                'nilai_rekomendasi' => ! empty($data['nilai_rekomendasi']) ? Fungsi::desimal(Fungsi::sen($data['nilai_rekomendasi'])) : null,
+                'mulai_usaha' => $proposal->mulai_usaha?->toDateString(),
             ]));
-            // Setelah survei, proposal masuk tab "Menunggu keputusan" di menu Survei. Mulai usaha mengikuti hasil survei.
-            $proposal->update(['status' => 'Disurvei', 'mulai_usaha' => $mulaiUsaha]);
+            // Setelah survei, proposal masuk tab "Menunggu keputusan" di menu Survei.
+            $proposal->update(['status' => 'Disurvei']);
 
             return $proposal;
         });

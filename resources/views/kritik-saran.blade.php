@@ -2,7 +2,7 @@
 @isset($tanggapi)
 <x-layouts.app judul="Tanggapi Kritik & Saran" :subjudul="($tanggapi->pengguna?->no_kontrak ?? '').' · '.($tanggapi->pengguna?->nama ?? '')">
     <x-slot:aksi><x-tombol :href="route('kritik-saran')" varian="sekunder" ikon="kembali">Kembali ke daftar kritik & saran</x-tombol></x-slot:aksi>
-    <x-kartu :judul="'Pesan dari '.($tanggapi->pengguna?->nama ?? 'Mitra')" :keterangan="Fungsi::tanggal($tanggapi->created_at, 'd M Y H:i')">
+    <x-kartu :judul="'Pesan dari '.($tanggapi->pengguna?->nama ?? 'Mitra')" :keterangan="Fungsi::tanggal($tanggapi->created_at, 'd/m/Y H:i')">
         <p class="whitespace-pre-line rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">{{ $tanggapi->isi }}</p>
         <form method="POST" action="{{ route('kritik-saran.tanggapi', $tanggapi) }}" class="mt-6 space-y-4" data-judul="Kirim tanggapan?" data-konfirmasi="Tanggapan akan langsung bisa dibaca Mitra Binaan di portal.">
             @csrf @method('PUT')
@@ -24,7 +24,7 @@
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <p class="font-semibold text-navy-800">{{ $k->pengguna?->no_kontrak }} · {{ $k->pengguna?->nama }}</p>
-                        <p class="text-xs text-slate-500">{{ Fungsi::tanggal($k->created_at, 'd M Y H:i') }} · {{ $k->pengguna?->kontrak?->kabupaten }}</p>
+                        <p class="text-xs text-slate-500">{{ Fungsi::tanggal($k->created_at, 'd/m/Y H:i') }} · {{ $k->pengguna?->kontrak?->kabupaten }}</p>
                     </div>
                     <x-status :nilai="$k->status" />
                 </div>

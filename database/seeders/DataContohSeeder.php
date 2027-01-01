@@ -98,8 +98,7 @@ class DataContohSeeder extends Seeder
 
                 // Jaminan
                 Jaminan::create([
-                    'id_mitra' => $kontrak->id, 'jenis' => $pinjaman >= 30_000_000 ? 'BPKB Mobil' : 'BPKB Motor', 'nomor_dokumen' => 'CTH-JMN-'.substr($no, 2),
-                    'atas_nama' => $nama, 'nilai_taksiran' => Fungsi::desimal(Fungsi::sen($pinjaman)),
+                    'id_mitra' => $kontrak->id, 'jenis' => $pinjaman >= 30_000_000 ? 'BPKB Mobil' : 'BPKB Motor', 'nama_jaminan' => 'Jaminan contoh '.substr($no, 2),
                     'tanggal_terima' => $tanggalKontrak->toDateString(),
                     'tempat_simpan' => 'Lemari arsip TJSL, rak '.substr($no, 2), 'alamat_jaminan' => 'Alamat ilustrasi, '.$kabupaten,
                 ]);
@@ -234,9 +233,7 @@ class DataContohSeeder extends Seeder
     private function survei(Proposal $p, int $hariLalu, string $rekomendasi, ?int $nilai, string $catatan): void
     {
         $tanggal = $this->hariIni->copy()->subDays($hariLalu)->max($p->tanggal);
-        Survei::create(['id_proposal' => $p->id, 'tanggal' => $tanggal->toDateString(), 'petugas' => $this->ops?->nama ?? 'Unit TJSL',
-            'omzet_bulanan' => Fungsi::desimal(Fungsi::sen(random_int(5, 20) * 1_000_000)), 'rekomendasi' => $rekomendasi,
-            'nilai_rekomendasi' => $nilai ? Fungsi::desimal(Fungsi::sen($nilai)) : null, 'catatan' => $catatan]);
+        Survei::create(['id_proposal' => $p->id, 'tanggal' => $tanggal->toDateString(), 'petugas' => $this->ops?->nama ?? 'Unit TJSL', 'catatan' => $catatan]);
         $p->update(['status' => 'Disurvei']); // rekomendasi petugas hanya bahan pertimbangan
     }
 

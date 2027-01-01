@@ -80,6 +80,7 @@ class KontrakController extends Controller
     /** Simpan kontrak baru (sebelumnya di menu Mitra Binaan). Field wajib/opsional tidak berubah. */
     public function simpan(Request $request): RedirectResponse
     {
+        $this->kunciDariProposal($request);
         $data = $request->validate(array_merge(MitraBinaanController::aturanIdentitas($request), [
             // Kartu cicilan PKBL (angsuranpinjaman.id_peminjam) menyimpan nomor kontrak sebagai angka
             'no_kontrak' => ['required', 'regex:/^[1-9][0-9]{0,8}$/', function (string $kolom, mixed $nilai, \Closure $gagal) {
@@ -147,6 +148,23 @@ class KontrakController extends Controller
                 ['Buat Akun Mitra', route('akun-mitra', ['cari' => $no])],
                 ['Catat Penyaluran Dana', route('penyaluran.tambah', ['kontrak' => $no])],
             ]);
+    }
+
+    /**
+     * Data yang sudah diisi di proposal dan keputusannya dikunci: isian dari form diabaikan, nilainya selalu
+     * diambil dari proposal yang dipilih. Kontrak tanpa proposal (data lama) tetap diisi sendiri.
+     */
+    private function kunciDariProposal(Request $request): void
+    {
+        $proposal = $request->integer('id_proposal') ? Proposal::query()->where('status', 'Diterima')->find($request->integer('id_proposal')) : null;
+        if (! $proposal) {
+            return;
+        }
+        $mulaiUsaha = $proposal->mulai_usaha ?? $proposal->survei()->orderByDesc('tanggal')->orderByDesc('id')->first()?->mulai_usaha;
+        $request->merge(collect(Fungsi::IDENTITAS)->mapWithKeys(fn ($kanan, $kiri) => [$kanan => $proposal->{$kiri}])->all() + [
+            'mulai_usaha' => $mulaiUsaha?->toDateString(),
+            'pinjaman' => Fungsi::angka($proposal->nilai_disetujui ?? $proposal->nilai_pengajuan),
+        ]);
     }
 
     /** Tanggal kontrak tidak boleh sebelum tanggal keputusan (atau survei) proposalnya (urutan alur proses bisnis). */

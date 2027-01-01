@@ -2,34 +2,42 @@
 <x-layouts.app judul="Penyaluran Dana" subjudul="Dicatat setelah dana ditransfer lewat BRI, jurnalnya dibuat otomatis">
     @if (($halaman ?? 'daftar') === 'form')
         <x-slot:aksi><x-tombol :href="route('penyaluran')" varian="sekunder" ikon="kembali">Kembali ke data penyaluran</x-tombol></x-slot:aksi>
-        <x-kartu judul="Entry penyaluran" class="mb-6">
-            @if ($belumDisalurkan->isEmpty())
-                <x-kosong ikon="centang">Semua kontrak aktif sudah tercatat penyalurannya. Kontrak baru dibuat di menu Kontrak.<x-slot:aksi><x-tombol :href="route('kontrak')" varian="sekunder">Buka Kontrak</x-tombol></x-slot:aksi></x-kosong>
-            @else
-                <form method="POST" action="{{ route('penyaluran.simpan') }}" enctype="multipart/form-data" data-judul="Simpan penyaluran?" data-konfirmasi="Penyaluran akan langsung dijurnal (Piutang Mitra Binaan / Bank). Satu kontrak hanya bisa disalurkan sekali." class="grid gap-4 md:grid-cols-2 xl:grid-cols-4"
-                      x-data="{ kirim: false, kontrak: {{ Js::from(old('no_kontrak', $pilihKontrak)) }}, data: {{ Js::from($belumDisalurkan->mapWithKeys(fn ($k) => [$k->no_kontrak => ['nama' => $k->nama_peminjam, 'pinjaman' => Fungsi::rupiah($k->pinjpokok)]])) }} }"
-                      x-on:submit="kirim = true">
-                    @csrf
-                    <x-field name="no_kontrak" label="Kontrak" jenis="select" wajib x-model="kontrak" class="md:col-span-2" data-cari="Cari nomor kontrak, nama, wilayah…"
+        @if ($belumDisalurkan->isEmpty())
+            <div class="tj-info-form">Semua kontrak aktif sudah tercatat penyalurannya, jadi form di bawah belum bisa disimpan. <a href="{{ route('kontrak.tambah') }}" class="tautan font-semibold">Buat kontrak baru</a> dulu, lalu kontraknya muncul di pilihan.</div>
+        @endif
+        <x-form-satu :action="route('penyaluran.simpan')" judul="Entry penyaluran" :batal="route('penyaluran')" simpan="Simpan penyaluran & buat jurnal" ikon="kirim" :kunci="$belumDisalurkan->isEmpty()" enctype="multipart/form-data"
+                     data-judul="Simpan penyaluran?" data-konfirmasi="Penyaluran akan langsung dijurnal (Piutang Mitra Binaan / Bank). Satu kontrak hanya bisa disalurkan sekali."
+                     x-data="{ kirim: false, kontrak: {{ Js::from(old('no_kontrak', $pilihKontrak)) }}, data: {{ Js::from($belumDisalurkan->mapWithKeys(fn ($k) => [$k->no_kontrak => ['nama' => $k->nama_peminjam, 'pinjaman' => Fungsi::rupiah($k->pinjpokok)]])) }} }">
+            <x-form-bagian judul="Kontrak dan transfer">
+                <div class="rp-grid">
+                    <x-field name="no_kontrak" label="Kontrak" jenis="select" wajib x-model="kontrak" data-cari="Cari nomor kontrak, nama, wilayah…" data-hampa="Belum ada kontrak yang menunggu penyaluran."
                         :opsi="$belumDisalurkan->mapWithKeys(fn ($k) => [$k->no_kontrak => $k->no_kontrak.' · '.$k->nama_peminjam.' · '.$k->kabupaten.' · '.Fungsi::rupiah($k->pinjpokok)])->all()"
                         :data-opsi="$belumDisalurkan->mapWithKeys(fn ($k) => [$k->no_kontrak => ['data-tanggal' => $k->tglkontrak->toDateString()]])->all()" :value="$pilihKontrak" />
-                    <div class="rounded-xl bg-slate-50 p-3 text-sm md:col-span-2">
-                        <p class="text-slate-500">Jumlah disalurkan (sesuai kontrak)</p>
-                        <p class="text-lg font-bold tabular-nums text-navy-800" x-text="data[kontrak]?.pinjaman ?? '–'"></p>
+                    <div>
+                        <span class="mb-1.5 block text-sm font-medium text-slate-700">Jumlah disalurkan (sesuai kontrak)</span>
+                        <p class="rp-tetap font-semibold tabular-nums" x-text="data[kontrak]?.pinjaman ?? '–'">–</p>
                     </div>
-                    <x-field name="tanggal" label="Tanggal transfer" jenis="date" wajib :value="now()->toDateString()" :max="now()->toDateString()" data-min-dari="#f-no_kontrak" hint="Antara tanggal kontrak dan hari ini" />
+                    <x-field name="tanggal" label="Tanggal transfer" jenis="date" wajib :value="now()->toDateString()" :max="now()->toDateString()" data-min-dari="#f-no_kontrak" />
+                    <x-field name="no_referensi" label="No. referensi transfer" />
+                </div>
+            </x-form-bagian>
+            <x-form-bagian judul="Rekening">
+                <div class="rp-grid">
                     <div>
                         <span class="mb-1.5 block text-sm font-medium text-slate-700">Dari rekening</span>
-                        <p class="flex min-h-11 items-center rounded-xl bg-slate-50 px-3.5 text-sm font-semibold text-navy-800 ring-1 ring-inset ring-slate-200">{{ config('tjsl.rekening_penerimaan')[config('tjsl.bank_utama')] ?? 'Bank BRI' }}</p>
+                        <p class="rp-tetap">{{ config('tjsl.rekening_penerimaan')[config('tjsl.bank_utama')] ?? 'Bank BRI' }}</p>
                     </div>
                     <div>
                         <span class="mb-1.5 block text-sm font-medium text-slate-700">Bank tujuan</span>
-                        <p class="flex min-h-11 items-center rounded-xl bg-slate-50 px-3.5 text-sm font-semibold text-navy-800 ring-1 ring-inset ring-slate-200">BRI</p>
+                        <p class="rp-tetap">BRI</p>
                     </div>
                     <x-field name="no_rekening_tujuan" label="No. rekening Mitra Binaan" />
                     <x-field name="atas_nama" label="Atas nama rekening" x-bind:placeholder="data[kontrak]?.nama ?? ''" />
-                    <x-field name="no_referensi" label="No. referensi transfer" />
-                    <div class="md:col-span-2" x-data="{ pratinjau: null, nama: '' }">
+                </div>
+            </x-form-bagian>
+            <x-form-bagian judul="Bukti dan keterangan">
+                <div class="rp-grid">
+                    <div x-data="{ pratinjau: null, nama: '' }">
                         <label for="f-bukti" class="mb-1.5 block text-sm font-medium text-slate-700">Bukti transfer <span class="text-slate-400" style="font-weight: 400">(opsional)</span></label>
                         <input id="f-bukti" name="bukti" type="file" accept="image/png,image/jpeg"
                                x-on:change="const f = $event.target.files[0]; nama = f ? f.name + ' · ' + (f.size / 1048576).toFixed(2) + ' MB' : ''; pratinjau = f ? URL.createObjectURL(f) : null"
@@ -44,14 +52,10 @@
                             </div>
                         </template>
                     </div>
-                    <x-field name="keterangan" label="Keterangan" class="md:col-span-2" />
-                    <div class="flex items-end justify-end gap-3 md:col-span-2 xl:col-span-4">
-                        <x-tombol :href="route('penyaluran')" varian="sekunder">Batal</x-tombol>
-                        <x-tombol type="submit" ikon="kirim" x-bind:disabled="kirim">Simpan penyaluran & buat jurnal</x-tombol>
-                    </div>
-                </form>
-            @endif
-        </x-kartu>
+                    <x-field name="keterangan" label="Keterangan" />
+                </div>
+            </x-form-bagian>
+        </x-form-satu>
     @else
     <x-slot:aksi>
             <x-tombol :href="request()->fullUrlWithQuery(['unduh' => 'excel'])" varian="sukses" ikon="unduh">Unduh Excel</x-tombol>

@@ -5,6 +5,8 @@
  *  3. Batas tanggal: input[type=date][data-min-dari="#id"] -> tanggal minimum mengikuti field lain
  *     (dari <option data-tanggal> pada select, atau dari nilai input tanggal).
  *  4. Isi otomatis : select[data-isi-otomatis] -> <option data-isi='{"nama_field":"nilai"}'>.
+ *  5. Format tanggal : input[type=date] tampil dan diketik sebagai dd/mm/yyyy di semua browser.
+ *  6. Isian terkunci  : [data-kunci-oleh="#id"] -> isian di dalamnya hanya bisa dibaca selama pilihan itu terisi.
  * Nilai yang dikirim ke server tidak berubah: angka bertitik sudah dibaca oleh Fungsi::sen().
  */
 (function () {
@@ -50,6 +52,13 @@
         .pc-hampa { padding: 16px 12px; text-align: center; font-size: 13px; color: #64748B; }
         .pc-info { border-top: 1px solid #EEF2F7; padding: 7px 12px; font-size: 11.5px; color: #94A3B8; }
         input[type=date]::-webkit-calendar-picker-indicator { cursor: pointer; }
+
+        .tgl-bungkus { position: relative; }
+        .tgl-bungkus > .tgl-teks { padding-right: 42px !important; font-variant-numeric: tabular-nums; }
+        .tgl-bungkus > .tgl-ikon { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); color: #1B2A6B; pointer-events: none; }
+        .tgl-bungkus > input.tgl-asli[type=date] { position: absolute !important; right: 0; top: 0; bottom: 0; left: auto; width: 42px !important; min-width: 0 !important;
+            height: 100% !important; min-height: 0 !important; margin: 0; padding: 0 !important; opacity: 0 !important; cursor: pointer; }
+        .tgl-bungkus > input.tgl-asli::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; }
     `;
     document.head.appendChild(gaya);
 
@@ -355,12 +364,120 @@
         });
     }
 
+    /* ================================================== 5. FORMAT TANGGAL */
+    // Kotak tanggal bawaan browser mengikuti bahasa browser (mm/dd/yyyy). Yang terlihat diganti kotak teks dd/mm/yyyy;
+    // isian aslinya tetap ada di bawah ikon kalender, jadi nama, nilai (yyyy-mm-dd), batas min/max, dan validasinya sama.
+    const nilaiAsli = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    const keTampil = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : '';
+    const pesanTampil = (teks) => teks.replace(/(\d{4})-(\d{2})-(\d{2})/g, '$3/$2/$1');
+    function keIso(teks) {
+        const m = teks.trim().match(/^(\d{1,2})[\/.\- ](\d{1,2})[\/.\- ](\d{4})$/);
+        if (!m) return '';
+        const [h, b, t] = [+m[1], +m[2], +m[3]];
+        const d = new Date(Date.UTC(t, b - 1, h));
+        if (t < 1900 || d.getUTCMonth() !== b - 1 || d.getUTCDate() !== h) return '';
+        return d.toISOString().slice(0, 10);
+    }
+    function siapkanTanggal(asli) {
+        if (asli._tglSiap) return;
+        asli._tglSiap = true;
+
+        const bungkus = document.createElement('div');
+        bungkus.className = 'tgl-bungkus relative';
+        const teks = document.createElement('input');
+        teks.type = 'text';
+        teks.className = asli.className + ' tgl-teks';
+        teks.placeholder = asli.dataset.kosong || 'dd/mm/yyyy';
+        teks.maxLength = 10;
+        teks.inputMode = 'numeric';
+        teks.autocomplete = 'off';
+        asli.before(bungkus);
+        bungkus.append(teks, asli);
+        bungkus.insertAdjacentHTML('beforeend', '<svg class="tgl-ikon" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5"/></svg>');
+        asli.classList.add('tgl-asli');
+        asli.tabIndex = -1;
+
+        const baca = () => nilaiAsli.get.call(asli);
+        const segarkan = () => { teks.value = keTampil(baca()); asli.setCustomValidity(''); };
+        // Nilai yang diubah lewat script (Alpine, isi otomatis, batas tanggal) langsung ikut tampil
+        Object.defineProperty(asli, 'value', { configurable: true, get: baca, set(v) { nilaiAsli.set.call(asli, v ?? ''); segarkan(); } });
+
+        let mengetik = false;
+        const kirim = (iso) => {
+            const berubah = baca() !== iso;
+            nilaiAsli.set.call(asli, iso);
+            asli.setCustomValidity(teks.value.trim() && !iso ? 'Tanggal harus lengkap dengan format dd/mm/yyyy.' : '');
+            if (berubah) { mengetik = true; picu(asli, 'input', 'change'); mengetik = false; }
+        };
+        teks.addEventListener('input', (e) => {
+            e.stopPropagation();
+            let v = teks.value;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(v)) v = keTampil(v); // tempel dari sistem lain
+            else if (!(e.inputType || '').startsWith('delete') && teks.selectionStart === v.length) {
+                v = v.replace(/[.\- ]/g, '/').replace(/^(\d)\//, (_, h) => `0${h}/`).replace(/^(\d{2})\/(\d)\//, (_, h, b) => `${h}/0${b}/`);
+                const a = v.replace(/\D/g, '').slice(0, 8);
+                v = a.slice(0, 2) + (a.length >= 2 ? '/' : '') + a.slice(2, 4) + (a.length >= 4 ? '/' : '') + a.slice(4);
+            }
+            if (v !== teks.value) teks.value = v;
+            kirim(keIso(v));
+        });
+        teks.addEventListener('change', (e) => {
+            e.stopPropagation();
+            // Tahun dua angka dilengkapi: 27 menjadi 2027, 98 menjadi 1998
+            const m = teks.value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
+            if (m) {
+                const abad = +m[3] > (new Date().getFullYear() % 100) + 10 ? 1900 : 2000;
+                teks.value = `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}/${abad + +m[3]}`;
+            }
+            kirim(keIso(teks.value));
+            if (teks.value.trim() && !baca()) asli.checkValidity();
+        });
+        asli.addEventListener('input', () => { if (!mengetik) segarkan(); });
+        asli.addEventListener('change', () => { if (!mengetik) segarkan(); });
+        asli.form?.addEventListener('reset', () => setTimeout(segarkan, 0));
+
+        // Klik label atau pesan galat mengarah ke kotak teks; klik ikon membuka kalender
+        let lewatPenunjuk = false;
+        asli.addEventListener('pointerdown', () => { lewatPenunjuk = true; setTimeout(() => { lewatPenunjuk = false; }, 400); });
+        asli.addEventListener('focus', () => { if (!lewatPenunjuk) teks.focus({ preventScroll: true }); });
+        asli.addEventListener('invalid', () => setTimeout(() => {
+            bungkus.parentElement?.querySelectorAll(':scope > .pesan-galat').forEach((p) => { p.textContent = pesanTampil(p.textContent); });
+        }, 0));
+
+        const samakan = () => {
+            teks.readOnly = asli.readOnly; teks.disabled = asli.disabled;
+            if (asli.getAttribute('aria-invalid') === 'true') teks.setAttribute('aria-invalid', 'true'); else teks.removeAttribute('aria-invalid');
+            teks.setAttribute('aria-label', (asli.labels?.[0]?.textContent ?? 'Tanggal').replace(/\*/g, '').trim());
+        };
+        new MutationObserver(samakan).observe(asli, { attributes: true, attributeFilter: ['aria-invalid', 'readonly', 'disabled'] });
+        samakan();
+        segarkan();
+    }
+
+    /* ================================================== 6. ISIAN TERKUNCI */
+    // Data dari proses sebelumnya hanya tampil. Server juga mengambil nilainya dari sumbernya, bukan dari isian ini.
+    function siapkanKunci(kotak) {
+        if (kotak._kunciSiap) return;
+        kotak._kunciSiap = true;
+        const sumber = document.querySelector(kotak.dataset.kunciOleh);
+        if (!sumber) return;
+        const atur = () => {
+            const kunci = sumber.value !== '';
+            kotak.querySelectorAll('input:not([type=hidden]):not(.tgl-teks):not(.pc-cari), textarea').forEach((el) => { el.readOnly = kunci; });
+            kotak.querySelectorAll('select').forEach((el) => { el.disabled = kunci; });
+        };
+        sumber.addEventListener('change', atur);
+        atur();
+    }
+
     /* ============================================================== mulai */
     function mulai(akar = document) {
+        akar.querySelectorAll('input[type=date]').forEach(siapkanTanggal);
         akar.querySelectorAll('input[data-uang]').forEach(siapkanUang);
         akar.querySelectorAll('select[data-cari]').forEach(siapkanCari);
         akar.querySelectorAll('input[data-min-dari]').forEach(siapkanBatas);
         akar.querySelectorAll('select[data-isi-otomatis]').forEach(siapkanIsiOtomatis);
+        akar.querySelectorAll('[data-kunci-oleh]').forEach(siapkanKunci);
     }
     window.isianTjsl = mulai;
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mulai());

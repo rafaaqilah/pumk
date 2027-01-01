@@ -24,7 +24,7 @@ class JaminanController extends Controller
         ]);
 
         $daftarJaminan = Jaminan::query()->with('kontrak')
-            ->when($filter['cari'] ?? null, fn ($q, $v) => $q->whereHas('kontrak', fn ($k) => $k->cari($v)))
+            ->when($filter['cari'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('nama_jaminan', 'like', "%{$v}%")->orWhereHas('kontrak', fn ($k) => $k->cari($v))))
             ->when(($filter['status'] ?? null) === 'Disimpan', fn ($q) => $q->whereNull('tanggal_kembali')->whereNotNull('tanggal_terima'))
             ->when(($filter['status'] ?? null) === 'Tidak tercatat', fn ($q) => $q->whereNull('tanggal_kembali')->whereNull('tanggal_terima'))
             ->when(($filter['status'] ?? null) === 'Dikembalikan', fn ($q) => $q->whereNotNull('tanggal_kembali'))
@@ -57,10 +57,11 @@ class JaminanController extends Controller
         return $this->index($request)->with(['halaman' => 'form', 'ubah' => $jaminan->load('kontrak')]);
     }
 
-    /** Tanggal masuk jaminan lama tidak tercatat di PKBL, jadi boleh tetap kosong saat diubah. */
-    private function aturan(bool $bolehKosong = false, ?string $terima = null): array
+    /** Nama dan tanggal masuk jaminan lama tidak tercatat di PKBL, jadi boleh tetap kosong saat diubah. */
+    private function aturan(bool $bolehKosong = false, ?string $terima = null, bool $namaWajib = true): array
     {
         return [
+            'nama_jaminan' => [$namaWajib ? 'required' : 'nullable', 'string', 'max:150'],
             'jenis' => ['required', 'string', 'max:50'],
             'tempat_simpan' => ['nullable', 'string', 'max:255'],
             'alamat_jaminan' => ['nullable', 'string', 'max:255'],
@@ -109,7 +110,7 @@ class JaminanController extends Controller
 
     public function ubah(Request $request, Jaminan $jaminan): RedirectResponse
     {
-        $data = $request->validate($this->aturan($jaminan->tanggal_terima === null, $request->input('tanggal_terima')), self::PESAN);
+        $data = $request->validate($this->aturan($jaminan->tanggal_terima === null, $request->input('tanggal_terima'), filled($jaminan->nama_jaminan)), self::PESAN);
         $kembaliBerubah = ($data['tanggal_kembali'] ?? null) !== $jaminan->tanggal_kembali?->toDateString();
         if ($kembaliBerubah && $galat = $this->cekPengambilan($jaminan->kontrak, $data['tanggal_kembali'] ?? null)) {
             return back()->withInput()->withErrors(['tanggal_kembali' => $galat]);

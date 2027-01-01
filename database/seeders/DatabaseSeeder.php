@@ -138,8 +138,7 @@ class DatabaseSeeder extends Seeder
             }
 
             Jaminan::create([
-                'id_mitra' => $kontrak->id, 'jenis' => 'BPKB Motor', 'nomor_dokumen' => 'ILUSTRASI-'.$no,
-                'atas_nama' => $nama, 'nilai_taksiran' => Fungsi::desimal(Fungsi::sen($pinjaman)),
+                'id_mitra' => $kontrak->id, 'jenis' => 'BPKB Motor', 'nama_jaminan' => null,
                 'tanggal_terima' => $mulaiCicil->copy()->subMonth()->toDateString(),
             ]);
         }
@@ -163,8 +162,7 @@ class DatabaseSeeder extends Seeder
             'dinilai_oleh' => $petugas['manager01']->id,
         ]);
         Survei::create(['id_proposal' => $proposalKontrak->id, 'tanggal' => $hariIni->copy()->subDays(30)->toDateString(),
-            'petugas' => 'Staf TJSL (Ilustrasi)', 'omzet_bulanan' => '15000000.00', 'rekomendasi' => 'Layak',
-            'nilai_rekomendasi' => '50000000.00', 'catatan' => 'Usaha berjalan baik (ILUSTRASI).']);
+            'petugas' => 'Staf TJSL (Ilustrasi)', 'catatan' => 'Usaha berjalan baik (ILUSTRASI).']);
         $baru = $this->buatKontrak('6011', 'Kartika Sari', 'Kopi Kartika', 'Banten', 'Kab. Pandeglang', 'Perkebunan',
             50_000_000, 24, $hariIni->copy()->addMonth()->startOfMonth()->addDays(9));
         $baru->update(['id_proposal' => $proposalKontrak->id, 'tanggal_kontrak' => $hariIni->toDateString()]);
@@ -175,8 +173,7 @@ class DatabaseSeeder extends Seeder
             'sektor' => 'Industri', 'jenis' => 'Lanjutan', 'nilai_pengajuan' => '40000000.00', 'status' => 'Disurvei',
         ]);
         Survei::create(['id_proposal' => $disurvei->id, 'tanggal' => $hariIni->copy()->subDays(7)->toDateString(),
-            'petugas' => 'Staf TJSL (Ilustrasi)', 'omzet_bulanan' => '12000000.00', 'rekomendasi' => 'Layak',
-            'nilai_rekomendasi' => '35000000.00', 'catatan' => 'ILUSTRASI']);
+            'petugas' => 'Staf TJSL (Ilustrasi)', 'catatan' => 'ILUSTRASI']);
         Proposal::create([
             'nomor' => 'PRP-'.$hariIni->year.'-003', 'tanggal' => $hariIni->copy()->subDays(3)->toDateString(),
             'nama' => 'Maya Anggraini', 'nama_usaha' => 'Katering Maya', 'provinsi' => 'Jawa Tengah', 'kabupaten' => 'Kota Tegal',

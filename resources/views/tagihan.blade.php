@@ -83,11 +83,11 @@
                 <input type="hidden" name="no_kontrak" value="{{ $kontrak->no_kontrak }}">
                 <x-field name="cara" label="Cara penagihan" jenis="select" wajib :kosong="false" :opsi="['WhatsApp' => 'WhatsApp', 'Telepon' => 'Telepon', 'Kunjungan' => 'Kunjungan']" x-model="cara" />
                 <x-field name="tanggal" label="Tanggal" jenis="date" wajib :value="now()->toDateString()" :max="now()->toDateString()" />
-                <x-field name="hasil" label="Hasil / tanggapan mitra" class="md:col-span-2" placeholder="mis. dibaca, janji transfer minggu ini" />
+                <x-field name="hasil" label="Hasil / tanggapan mitra" placeholder="mis. dibaca, janji transfer minggu ini" />
+                <x-field name="janji_bayar" label="Janji bayar (opsional)" jenis="date" />
                 <x-unggah-bukti class="md:col-span-2" wajib="cara === 'Kunjungan' || cara === 'Surat'"
                     bantuan="({ WhatsApp: 'Unggah tangkapan layar percakapan', Telepon: 'Unggah tangkapan layar log panggilan (opsional)', Surat: 'Unggah scan/foto surat tagihan yang dikirim', Kunjungan: 'Unggah foto kunjungan atau berita acara' })[cara] || ''" />
-                <x-field name="janji_bayar" label="Janji bayar (opsional)" jenis="date" />
-                <div class="flex items-end justify-end gap-3"><x-tombol :href="route('tagihan')" varian="sekunder">Batal</x-tombol><x-tombol type="submit" ikon="centang">Simpan</x-tombol></div>
+                <div class="flex items-end justify-end gap-3 md:col-span-2"><x-tombol :href="route('tagihan')" varian="sekunder">Batal</x-tombol><x-tombol type="submit" ikon="centang">Simpan</x-tombol></div>
             </form>
         </x-kartu>
         <x-kartu judul="Posisi saat ini">

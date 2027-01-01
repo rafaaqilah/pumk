@@ -119,7 +119,7 @@ class Fungsi
         return str_starts_with($teks, '-') ? '-Rp'.substr($teks, 1) : 'Rp'.$teks;
     }
 
-    public static function tanggal(mixed $tanggal, string $format = 'd M Y'): string
+    public static function tanggal(mixed $tanggal, string $format = 'd/m/Y'): string
     {
         return $tanggal ? Carbon::parse($tanggal)->locale('id')->translatedFormat($format) : '–';
     }

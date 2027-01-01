@@ -8,7 +8,7 @@
 
     @if ($lihat)
         @php $kontrak = $lihat->pengguna?->kontrak; @endphp
-        <x-kartu :judul="'Konfirmasi #'.$lihat->id.' · '.($kontrak?->no_kontrak ?? '-').' '.($kontrak?->nama_peminjam ?? '')" :keterangan="'Dikirim '.Fungsi::tanggal($lihat->created_at, 'd M Y H:i')" class="mb-6">
+        <x-kartu :judul="'Konfirmasi #'.$lihat->id.' · '.($kontrak?->no_kontrak ?? '-').' '.($kontrak?->nama_peminjam ?? '')" :keterangan="'Dikirim '.Fungsi::tanggal($lihat->created_at, 'd/m/Y H:i')" class="mb-6">
             <div class="grid gap-6 lg:grid-cols-2">
                 <div>
                     <dl class="grid grid-cols-2 gap-3 text-sm">
@@ -78,7 +78,7 @@
                 <tbody>
                     @forelse ($daftarKonfirmasi as $k)
                         <tr @class(['bg-navy-50/60' => $lihat?->id === $k->id])>
-                            <td class="whitespace-nowrap">{{ Fungsi::tanggal($k->created_at, 'd M Y H:i') }}</td>
+                            <td class="whitespace-nowrap">{{ Fungsi::tanggal($k->created_at, 'd/m/Y H:i') }}</td>
                             <td class="font-semibold">{{ $k->pengguna?->no_kontrak }}</td>
                             <td>{{ $k->pengguna?->kontrak?->nama_peminjam }}</td>
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($k->tanggal_bayar) }}</td>

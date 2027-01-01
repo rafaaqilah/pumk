@@ -35,8 +35,8 @@
                   x-on:submit="kirim = true" class="space-y-5">
                 @csrf
                 @if ($ubah) @method('PUT') @else <input type="hidden" name="token" value="{{ (string) \Illuminate\Support\Str::uuid() }}"> @endif
-                <x-form-bagian judul="Data pembayaran"><div class="grid gap-x-5 gap-y-4 md:grid-cols-2">
-                    <div class="md:col-span-2">
+                <x-form-bagian judul="Data pembayaran"><div class="rp-grid">
+                    <div>
                         <label for="f-kontrak" class="mb-1.5 block text-sm font-medium text-slate-700">Nomor kontrak <span class="text-inti-600">*</span></label>
                         <input id="f-kontrak" name="no_kontrak" list="daftar-kontrak" x-model="kontrak" x-on:change="periksa()" required autocomplete="off" placeholder="Ketik nomor kontrak atau nama"
                                @if ($errors->has('no_kontrak')) aria-invalid="true" @endif
@@ -51,18 +51,18 @@
                         <label for="f-jumlah" class="mb-1.5 block text-sm font-medium text-slate-700">Jumlah dibayar <span class="text-inti-600">*</span></label>
                         <input id="f-jumlah" name="jumlah" x-model="jumlah" x-on:input.debounce.400ms="periksa()" inputmode="numeric" autocomplete="off" data-uang required placeholder="0"
                                @if ($errors->has('jumlah')) aria-invalid="true" @endif
-                               class="block min-h-11 w-full rounded-xl border-0 px-3.5 text-right text-lg font-semibold tabular-nums shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-navy-600">
+                               class="block min-h-11 w-full rounded-xl border-0 px-3.5 text-right text-sm tabular-nums shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-navy-600">
                         @error('jumlah')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
                     </div>
-                </div></x-form-bagian>
-                <x-form-bagian judul="Pencatatan"><div class="grid gap-x-5 gap-y-4 md:grid-cols-2">
                     <x-field name="kode_rekening" label="Kode Rekening" jenis="select" wajib :kosong="false" :value="$rekLama" :opsi="$pilihanRekening" />
+                </div></x-form-bagian>
+                <x-form-bagian judul="Pencatatan"><div class="rp-grid">
                     <div>
                         <span class="mb-1.5 block text-sm font-medium text-slate-700">No Bukti</span>
                         <p class="rp-tetap font-mono" @unless ($ubah) x-text="info?.no_bukti ?? 'Otomatis'" @endunless>{{ $ubah?->nobukti ?? 'Otomatis' }}</p>
                         @unless ($ubah)<p class="hint-isian mt-1.5 text-xs text-slate-500">Dibuat otomatis. Nomor final ditetapkan saat disimpan.</p>@endunless
                     </div>
-                    <x-field name="keterangan" label="Keterangan" :value="$ubah?->keterangan" placeholder="Opsional" class="md:col-span-2" />
+                    <x-field name="keterangan" label="Keterangan" :value="$ubah?->keterangan" placeholder="Opsional" />
                 </div></x-form-bagian>
 
                 <div class="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
