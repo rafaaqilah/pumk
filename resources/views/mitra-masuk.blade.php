@@ -17,7 +17,11 @@
     <title>{{ $lupa ? 'Lupa Kata Sandi' : 'Masuk' }} · Portal Mitra Binaan TJSL PT INTI</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
+<<<<<<< HEAD
         .pm-halaman, .pm-halaman input, .pm-halaman button { font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; }
+=======
+        .pm-halaman, .pm-halaman input, .pm-halaman button { font-family: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif; }
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
         .pm-halaman {
             position: relative;
             min-height: 100vh;
@@ -27,7 +31,12 @@
                 radial-gradient(circle 620px at 97% 98%, rgba(22, 105, 178, .7) 0%, rgba(22, 105, 178, 0) 100%),
                 linear-gradient(135deg, #18245F 0%, #19256A 50%, #1B3278 100%);
             background-attachment: fixed;
+<<<<<<< HEAD
             color: #14205A;
+=======
+            font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+            color: #14215A;
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
         }
         .pm-tengah {
             position: relative;
@@ -45,6 +54,7 @@
             width: 100%;
             max-width: 1140px;
             min-height: 660px;
+            border-top-left-radius: 28px;
             overflow: hidden;
             border-radius: 30px;
             background: #fff;
@@ -58,17 +68,36 @@
             width: 540px;
             flex-shrink: 0;
             overflow: hidden;
+<<<<<<< HEAD
             background:
                 radial-gradient(circle 225px at 91% 94%, rgba(19, 135, 200, .85) 0%, rgba(20, 140, 205, 0) 100%),
                 linear-gradient(165deg, #1E2A6C 0%, #1D3783 48%, #1A56A3 100%);
             color: #fff;
         }
+=======
+            background: linear-gradient(160deg, #1B2A6B 0%, #1C3580 45%, #1A4FA3 100%);
+            color: #fff;
+        }
+        .pm-kiri-kisi, .pm-kiri-cahaya { position: absolute; inset: 0; pointer-events: none; }
+        .pm-kiri-kisi {
+            background-image:
+                linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px);
+            background-size: 44px 44px;
+        }
+        .pm-kiri-cahaya { background: radial-gradient(ellipse 60% 45% at 92% 100%, rgba(19, 150, 224, .75) 0%, rgba(19, 150, 224, 0) 70%); }
+        .pm-kiri-garis-bawah { display: block; margin-top: auto; height: 1px; width: 100%; background: rgba(255, 255, 255, .22); }
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
         .pm-kiri-isi {
             position: relative;
             display: flex;
             height: 100%;
             flex-direction: column;
+<<<<<<< HEAD
             padding: 44px 48px 60px;
+=======
+            padding: 44px 48px 44px 48px;
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
         }
         .pm-logo {
             display: inline-flex;
@@ -79,16 +108,39 @@
             padding: 11px 16px;
             box-shadow: 0 8px 20px -8px rgba(10, 20, 60, .45);
         }
+<<<<<<< HEAD
         .pm-logo img { height: 22px; width: auto; }
         .pm-label { margin-top: auto; padding-top: 28px; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #8FDCF8; }
         .pm-judul-besar { margin-top: 12px; font-size: 36px; font-weight: 800; line-height: 1.185; letter-spacing: -.02em; }
         .pm-program { margin-top: 15px; font-size: 16px; font-weight: 600; }
         .pm-unit { margin-top: 6px; font-size: 14px; font-weight: 500; color: #A9DDF5; }
         .pm-fitur { margin-top: 35px; display: grid; gap: 11px; max-width: 290px; margin-bottom: auto; }
+=======
+        .pm-logo img { height: 30px; width: auto; }
+        .pm-label {
+            margin-top: 76px;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: .22em;
+            text-transform: uppercase;
+            color: #9FE0FB;
+        }
+        .pm-judul-besar {
+            margin-top: 14px;
+            font-size: 38px;
+            font-weight: 800;
+            line-height: 1.18;
+            letter-spacing: -.025em;
+        }
+        .pm-program { margin-top: 22px; font-size: 17px; font-weight: 600; }
+        .pm-unit { margin-top: 10px; font-size: 15px; color: #9FE0FB; }
+        .pm-fitur { margin: 34px 0 48px; display: grid; gap: 12px; max-width: 290px; }
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
         .pm-fitur-item {
             display: flex;
             min-height: 55px;
             align-items: center;
+<<<<<<< HEAD
             gap: 12px;
             border-radius: 15px;
             border: 1px solid rgba(255, 255, 255, .22);
@@ -101,6 +153,20 @@
             display: flex;
             height: 32px;
             width: 32px;
+=======
+            gap: 14px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, .2);
+            background: rgba(255, 255, 255, .12);
+            padding: 10px 16px 10px 12px;
+            font-size: 15px;
+            font-weight: 500;
+        }
+        .pm-fitur-ikon {
+            display: flex;
+            height: 34px;
+            width: 34px;
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
             flex-shrink: 0;
             align-items: center;
             justify-content: center;
@@ -110,6 +176,7 @@
         }
 
         /* Panel kanan (form) */
+<<<<<<< HEAD
         .pm-kanan { display: flex; flex: 1; min-width: 0; align-items: center; justify-content: center; padding: 48px 28px; }
         .pm-form { width: 100%; max-width: 460px; }
         .pm-logo-hp { display: flex; justify-content: center; margin-bottom: 28px; }
@@ -123,12 +190,46 @@
         .pm-grup label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 700; line-height: 20px; color: #1E293B; }
         .pm-ikon-kiri { position: absolute; left: 18px; top: 50%; height: 18px; width: 18px; transform: translateY(-50%); color: #64748B; pointer-events: none; }
         .relative:focus-within > .pm-ikon-kiri { color: #14205A; }
+=======
+        .pm-kanan {
+            display: flex;
+            flex: 1;
+            align-items: center;
+            justify-content: center;
+            padding: 48px 28px;
+        }
+        .pm-form { width: 100%; max-width: 480px; }
+        .pm-logo-hp { display: flex; justify-content: center; margin-bottom: 28px; }
+        .pm-logo-hp img { height: 40px; width: auto; }
+        .pm-label-hp { margin-bottom: 8px; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: #0E8CC0; }
+        .pm-judul { font-size: 34px; font-weight: 800; line-height: 1.2; letter-spacing: -.025em; color: #14215A; }
+        .pm-sub { margin-top: 10px; font-size: 15px; line-height: 1.6; color: #6B7A90; }
+
+        .pm-grup { margin-top: 30px; }
+        .pm-grup + .pm-grup { margin-top: 18px; }
+        .pm-grup label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; color: #14215A; }
+        .pm-ikon-kiri {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            height: 22px;
+            width: 22px;
+            transform: translateY(-50%);
+            color: #64748B;
+            pointer-events: none;
+        }
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
         .pm-input {
             display: block;
             height: 54px;
             width: 100%;
+<<<<<<< HEAD
             border-radius: 15px;
             border: 1px solid #DCE2EA;
+=======
+            border-radius: 14px;
+            border: 1px solid #D5DCE6;
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
             background: #fff !important;
             padding: 0 16px 2px 48px;
             font-size: 15px;
@@ -137,9 +238,15 @@
             outline: none;
             transition: border-color .15s, box-shadow .15s;
         }
+<<<<<<< HEAD
         .pm-input::placeholder { color: #8592A6; font-weight: 500; }
         .pm-input:hover { border-color: #A9B5C6; }
         .pm-input:focus { border-color: #1B2A6B; box-shadow: 0 0 0 4px rgba(27, 42, 107, .08); }
+=======
+        .pm-input::placeholder { color: #94A3B8; font-weight: 500; }
+        .pm-input:hover { border-color: #B6C2D3; }
+        .pm-input:focus { border: 1.5px solid #1B2A6B; box-shadow: 0 0 0 4px rgba(27, 42, 107, .08); }
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
         .pm-input.pm-sandi { padding-right: 54px; }
         .pm-input.pm-sandi[type='password'] { letter-spacing: .2em; color: #1E293B; }
         .pm-input.pm-sandi::placeholder { letter-spacing: .2em; color: #1E293B; }
@@ -147,8 +254,13 @@
         .pm-lihat { position: absolute; right: 7px; top: 50%; display: flex; height: 40px; width: 40px; transform: translateY(-50%); align-items: center; justify-content: center; border-radius: 10px; color: #64748B; }
         .pm-lihat:hover { background: #F1F5F9; color: #1B2A6B; }
 
+<<<<<<< HEAD
         .pm-lupa { margin-top: 11px; line-height: 20px; text-align: right; }
         .pm-tautan { font-size: 13px; font-weight: 700; color: #0B7FB5; }
+=======
+        .pm-lupa { margin-top: 14px; text-align: right; }
+        .pm-tautan { font-size: 14px; font-weight: 700; color: #0E8CC0; }
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
         .pm-tautan:hover { text-decoration: underline; }
 
         .pm-tombol {
@@ -159,12 +271,22 @@
             align-items: center;
             justify-content: center;
             gap: 10px;
+<<<<<<< HEAD
             border-radius: 15px;
             background: linear-gradient(100deg, #1B2A6B 0%, #1F47A0 58%, #1787CB 100%);
             font-size: 15.5px;
             font-weight: 700;
             color: #fff;
             box-shadow: 0 14px 26px -10px rgba(27, 42, 107, .5);
+=======
+            border-radius: 14px;
+            background: linear-gradient(90deg, #1B2A6B 0%, #1E4596 55%, #158AD0 100%);
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: .01em;
+            color: #fff;
+            box-shadow: 0 18px 30px -16px rgba(27, 42, 107, .75);
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
             transition: filter .15s, transform .15s;
         }
         .pm-tombol:hover { filter: brightness(1.08); }
@@ -172,12 +294,30 @@
         .pm-tombol:disabled { opacity: .7; cursor: wait; }
         .pm-tombol:focus-visible, .pm-tautan:focus-visible, .pm-bantuan:focus-visible, .pm-lihat:focus-visible { outline: 2px solid #1787CB; outline-offset: 3px; }
 
+<<<<<<< HEAD
         .pm-pemisah { margin: 30px 0 22px; height: 1px; background: #E8EDF3; }
         .pm-bantuan { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.5; color: #64748B; }
         .pm-bantuan strong { color: #14205A; font-weight: 700; white-space: nowrap; }
         .pm-bantuan:hover strong { text-decoration: underline; }
         .pm-telepon { display: flex; height: 30px; width: 30px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; background: #E0F4FD; color: #0B7FB5; }
         .pm-telepon svg { height: 16px; width: 16px; }
+=======
+        .pm-pemisah { margin: 24px 0 26px; height: 1px; background: #EEF1F6; }
+        .pm-bantuan { display: flex; align-items: center; gap: 12px; font-size: 13.5px; line-height: 1.55; color: #6B7A90; }
+        .pm-bantuan strong { color: #14215A; font-weight: 700; white-space: nowrap; }
+        .pm-bantuan a:hover strong { text-decoration: underline; }
+        .pm-telepon {
+            display: flex;
+            height: 40px;
+            width: 40px;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9999px;
+            background: #EAF6FD;
+            color: #0E8CC0;
+        }
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
 
         .pm-galat-umum {
             margin-top: 18px;
@@ -210,14 +350,18 @@
 
         /* Layar lebar: panel kiri tampil */
         @media (min-width: 1024px) {
-            .pm-kiri { display: block; }
+            .pm-kiri { display: block; width: 47.5%; }
             .pm-logo-hp, .pm-label-hp { display: none; }
+<<<<<<< HEAD
             .pm-kanan { justify-content: flex-start; padding: 48px 64px; }
         }
         /* Layar laptop pendek: jarak luar dikurangi supaya tidak perlu digulir */
         @media (min-width: 1024px) and (max-height: 787px) {
             .pm-tengah { padding: 20px 20px 52px; }
             .pm-footer { bottom: 16px; }
+=======
+            .pm-kanan { padding: 56px 64px; }
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
         }
         /* Layar HP: kartu menjadi form penuh */
         @media (max-width: 639px) {
@@ -233,6 +377,13 @@
         <div class="pm-kartu">
             {{-- PANEL KIRI --}}
             <aside class="pm-kiri" aria-hidden="true">
+<<<<<<< HEAD
+=======
+                {{-- Pola kisi halus dan cahaya biru muda di sudut bawah --}}
+                <span class="pm-kiri-kisi"></span>
+                <span class="pm-kiri-cahaya"></span>
+
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
                 <div class="pm-kiri-isi">
                     <span class="pm-logo"><img src="{{ asset('img/logo-inti.png') }}" alt="PT INTI (Persero)"></span>
 
@@ -261,6 +412,8 @@
                             Kartu piutang
                         </li>
                     </ul>
+
+                    <span class="pm-kiri-garis-bawah"></span>
                 </div>
             </aside>
 

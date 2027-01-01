@@ -278,9 +278,15 @@
                             @foreach ($transaksiTerakhir as $j)
                                 <tr>
                                     <td class="whitespace-nowrap">{{ Fungsi::tanggal($j->tanggal) }}</td>
+<<<<<<< HEAD
                                     <td class="font-mono text-xs">{{ $j->nobukti }}</td>
                                     <td>@if ($bukaRincian)<a class="tautan" href="{{ route('kartu-piutang', ['kontrak' => $j->no_kontrak]) }}">{{ $j->no_kontrak }}</a>@else<strong>{{ $j->no_kontrak }}</strong>@endif <span class="text-slate-500">{{ $j->kontrak?->nama_peminjam }}</span></td>
                                     <td class="angka font-semibold">{{ Fungsi::angka($j->detail->sum(fn ($d) => Fungsi::sen($d->pemasukan))) }}</td>
+=======
+                                    <td class="whitespace-nowrap font-mono text-xs">{{ $j->no_bukti }}</td>
+                                    <td><a class="tautan" href="{{ route('kartu-piutang', ['kontrak' => $j->no_kontrak]) }}">{{ $j->no_kontrak }}</a> <span class="text-slate-500">{{ $j->kontrak?->nama_mitra }}</span></td>
+                                    <td class="angka font-semibold">{{ Fungsi::angka(Fungsi::rincianCicilan($j)['jumlah']) }}</td>
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
                                 </tr>
                             @endforeach
                         </tbody>

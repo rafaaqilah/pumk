@@ -627,10 +627,17 @@ class Jurnal extends Model
     public $timestamps = false;
     protected $guarded = ['id_opex'];
 
+<<<<<<< HEAD
     protected static function booted(): void
     {
         static::addGlobalScope('jurnal', fn (Builder $q) => $q->whereColumn('jurnal.id_opex', 'jurnal.id_transaksi')->where('jurnal.dikecualikan', 0));
     }
+=======
+    protected $fillable = ['no_bukti', 'tanggal', 'jenis', 'no_kontrak', 'no_angsuran', 'bayar', 'id_koreksi', 'keterangan', 'otomatis', 'referensi', 'no_referensi', 'dibuat_oleh'];
+
+    /** Jenis bayar pada jurnal cicilan. Kosong pada data lama = Angsuran. */
+    public const BAYAR = ['Angsuran', 'Koreksi', 'Pembalik'];
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
 
     protected function casts(): array
     {
@@ -657,6 +664,44 @@ class Jurnal extends Model
     public function bolehDiubah(): bool
     {
         return $this->jenis === 'Angsuran' && $this->otomatis;
+    }
+
+    /** Jurnal pembalik yang membatalkan cicilan ini (ada bila cicilan ini sudah dikoreksi). */
+    public function pembalik(): HasOne
+    {
+        return $this->hasOne(Jurnal::class, 'id_koreksi')->where('bayar', 'Pembalik');
+    }
+
+    /** Cicilan lama yang dikoreksi oleh jurnal ini (untuk jurnal Koreksi dan Pembalik). */
+    public function dikoreksi(): BelongsTo
+    {
+        return $this->belongsTo(Jurnal::class, 'id_koreksi');
+    }
+
+    /** Jenis bayar yang dipakai tampilan: data lama (kosong) dianggap Angsuran. */
+    public function jenisBayar(): string
+    {
+        return $this->bayar ?: 'Angsuran';
+    }
+}
+
+/** Jejak audit perubahan data penting (koreksi cicilan): siapa, kapan, alasan, sebelum dan sesudah. */
+class JejakAudit extends Model
+{
+    protected $table = 'jejak_audit';
+
+    public const UPDATED_AT = null;
+
+    protected $fillable = ['id_pengguna', 'aksi', 'no_kontrak', 'tabel', 'id_data', 'alasan', 'data_sebelum', 'data_sesudah', 'alamat_ip'];
+
+    protected function casts(): array
+    {
+        return ['data_sebelum' => 'array', 'data_sesudah' => 'array'];
+    }
+
+    public function pengguna(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'id_pengguna');
     }
 }
 
@@ -701,6 +746,12 @@ class Konfirmasi extends Model
     public function jurnal(): BelongsTo
     {
         return $this->belongsTo(Jurnal::class, 'id_transaksi', 'id_opex');
+    }
+
+    /** Staf yang menerima atau menolak konfirmasi. */
+    public function verifikator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'diverifikasi_oleh');
     }
 }
 

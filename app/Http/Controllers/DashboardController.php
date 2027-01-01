@@ -36,8 +36,14 @@ class DashboardController extends Controller
             ->orderByDesc('tanggal')->orderByDesc('id_opex')
             ->get();
 
+<<<<<<< HEAD
         $jumlahMasuk = fn ($daftar) => $daftar->sum(fn (Jurnal $j) => Fungsi::bagianJurnal($j)['jumlah']);
         $bagian = fn ($daftar, $nama) => $daftar->sum(fn (Jurnal $j) => Fungsi::bagianJurnal($j)[$nama]);
+=======
+        // Nilai bersih per jurnal cicilan (pembalik koreksi bernilai minus)
+        $jumlahMasuk = fn ($daftar) => $daftar->sum(fn (Jurnal $j) => Fungsi::rincianCicilan($j)['jumlah']);
+        $bagian = fn ($daftar, $kode) => $daftar->sum(fn (Jurnal $j) => $j->detail->where('kode_akun', $kode)->sum(fn ($d) => Fungsi::sen($d->kredit) - Fungsi::sen($d->debet)));
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
 
         $semua = $this->berjalan($hariIni);
 
@@ -147,7 +153,11 @@ class DashboardController extends Controller
         $angsuran = Jurnal::query()->where('jenis', 'Angsuran')->whereYear('tanggal', $tahun)->with('detail')->get();
         $perBulan = collect(range(1, 12))->mapWithKeys(fn ($b) => [$b => $angsuran
             ->filter(fn ($j) => (int) $j->tanggal->month === $b)
+<<<<<<< HEAD
             ->sum(fn ($j) => Fungsi::bagianJurnal($j)['jumlah'])]);
+=======
+            ->sum(fn ($j) => Fungsi::rincianCicilan($j)['jumlah'])]);
+>>>>>>> 01b364c141f8b4e8317ab512e86759dd67db9a8f
 
         return [
             'tahun' => $tahun,
